@@ -1,0 +1,60 @@
+{% extends "base_student.html" %}
+
+{% block content %}
+<div class="container-fluid py-4">
+  <!-- Top Stats Row -->
+  <div class="row g-4 mb-4 animate-in">
+    <div class="col-md-6">
+      <div class="card premium-glass-card p-4 border-0 shadow-lg text-center" style="background: linear-gradient(135deg, rgba(99,102,241,0.1) 0%, rgba(255,255,255,0.7) 100%);">
+        <div class="display-6 fw-black text-primary mb-1">{{ stats.total_present }}</div>
+        <div class="small fw-black text-primary text-uppercase letter-spacing-1">Total Days Present</div>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="card premium-glass-card p-4 border-0 shadow-lg text-center" style="background: linear-gradient(135deg, rgba(239,68,68,0.1) 0%, rgba(255,255,255,0.7) 100%);">
+        <div class="display-6 fw-black text-danger mb-1">{{ stats.total_absent }}</div>
+        <div class="small fw-black text-danger text-uppercase letter-spacing-1">Total Days Absent</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Quick Mark Attendance -->
+    <div class="col-12">
+      <div class="card premium-glass-card p-4 border-0 shadow-lg animate-in stagger-1">
+        <div class="d-flex align-items-center gap-3 mb-4">
+          <span class="section-icon bg-primary text-white shadow-sm">📸</span>
+          <div>
+            <h3 class="h5 fw-black mb-0 text-dark">Quick Attendance</h3>
+            <p class="small text-muted mb-0">Look at the camera and click mark</p>
+          </div>
+        </div>
+        
+        <div class="position-relative rounded-4 overflow-hidden shadow-sm bg-black mb-4" style="aspect-ratio: 4/3; max-width: 500px; margin: 0 auto;">
+          <video id="video" class="w-100 h-100 object-fit-cover" autoplay playsinline muted></video>
+          <canvas id="canvas" class="d-none"></canvas>
+          <div class="position-absolute top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center border border-primary border-opacity-25 rounded-4" style="pointer-events: none;">
+            <div class="camera-guide"></div>
+          </div>
+        </div>
+
+        <div class="d-grid gap-3">
+          <button id="mark-btn" class="btn btn-primary btn-lg py-3 fw-black rounded-pill shadow-lg animate-pulse" onclick="markAttendance()" disabled>
+            Mark My Attendance
+          </button>
+          <div class="d-flex gap-2">
+            <button class="btn btn-outline-dark flex-grow-1 py-2 fw-bold rounded-pill" onclick="startCamera()">Start Camera</button>
+            <button class="btn btn-outline-secondary flex-grow-1 py-2 fw-bold rounded-pill" onclick="loadAttendanceSession()">Check Session</button>
+          </div>
+        </div>
+        <p id="mark-msg" class="mt-3 text-center small fw-bold text-primary"></p>
+        <div id="session-status" class="alert alert-info mt-3 small fw-bold border-0 rounded-4"></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/app.js"></script>
+{% endblock %}

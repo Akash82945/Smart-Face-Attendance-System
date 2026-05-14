@@ -1,0 +1,20 @@
+#user = admin
+#password = admin123
+
+fastapi
+uvicorn
+jinja2
+python-multipart
+itsdangerous
+pandas
+numpy
+opencv-contrib-python
+openpyxl
+trustme
+
+# Deep learning face recognition (MTCNN + FaceNet embeddings)
+torch
+torchvision
+facenet-pytorch
+pillow
+

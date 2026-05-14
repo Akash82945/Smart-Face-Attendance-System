@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Face Attendance Login</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <main class="container">
+    <header class="brand">
+      <span class="brand-tag">Official Portal</span>
+      <h2 class="college-name">Khalsa College of Engineering and Technology</h2>
+    </header>
+    <div class="auth-grid">
+      <section class="auth-hero glass">
+        <div class="pill subtle-float"><span class="pill-dot"></span> Smart • Fast • Secure</div>
+        <h1 class="gradient-text" style="font-size: clamp(1.7rem, 3vw, 2.35rem); margin: 12px 0 8px;">Face Attendance System</h1>
+        <p class="intro" style="margin: 0 0 10px;">Sign in to manage students, train the model, and mark attendance in seconds.</p>
+        <ul class="feature-list" style="margin-top: 10px;">
+          <li>Real-time face recognition workflow</li>
+          <li>Role-based dashboards (Admin / Teacher / Student)</li>
+          <li>Attendance analytics & exports</li>
+        </ul>
+
+        <div class="stat-row">
+          <div class="stat-card">
+            <div class="k">Recognition</div>
+            <div class="v">Multi-face</div>
+          </div>
+          <div class="stat-card">
+            <div class="k">Attendance</div>
+            <div class="v">Auto-log</div>
+          </div>
+          <div class="stat-card">
+            <div class="k">Security</div>
+            <div class="v">Sessions</div>
+          </div>
+        </div>
+      </section>
+
+      <form method="post" action="/login" class="card glass">
+        <h2 class="section-title"><span class="section-icon">🔐</span> Secure Login</h2>
+        <label>Login Type</label>
+        <select name="login_type" required>
+          <option value="admin">Admin</option>
+          <option value="student">Student</option>
+        </select>
+
+        <label>Username</label>
+        <input name="username" type="text" required placeholder="Enter your username" />
+
+        <label>Password</label>
+        <input name="password" type="password" required placeholder="Enter your password" />
+
+        <button type="submit">Sign In</button>
+        <p class="muted-text"><a href="/forgot-password">Forgot password?</a></p>
+        {% if error %}
+        <p class="error">{{ error }}</p>
+        {% endif %}
+      </form>
+    </div>
+    <footer class="site-footer">Crafted by <span class="team-name">Byte Force</span> Team</footer>
+  </main>
+</body>
+</html>

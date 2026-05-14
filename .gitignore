@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Virtual environments
+.venv/
+venv/
+
+# IDE / OS files
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Runtime artifacts
+*.log
+.certs/
+.env
+
+# Local data artifacts (keep structure, ignore generated content)
+data/Dataset/
+data/Trained_Model/
+data/Attendance/*.xlsx
+data/Attendance/*.csv
+data/Profile_Photos/*.jpg
+
+# Certificates
+cert.pem
+key.pem
+
+# Backups
+My_Face_System_Backup/

@@ -1,0 +1,129 @@
+{% extends "base_admin.html" %}
+{% block title %}Students{% endblock %}
+{% block content %}
+<header class="mb-5 animate-in">
+  <div class="d-flex align-items-center gap-4 mb-3">
+    <div class="college-logo shadow-lg" style="width: 60px; height: 60px; font-size: 1rem; border-width: 3px;">KCET</div>
+    <div>
+      <div class="brand-tag mb-1 bg-primary text-white border-0 px-3" style="font-size: 0.7rem;">Student Records</div>
+      <h1 class="fw-black gradient-text mb-0" style="font-size: clamp(1.8rem, 4vw, 2.8rem); line-height: 1.1; letter-spacing: -0.03em;">
+        Khalsa College of Engineering and Technology
+      </h1>
+    </div>
+  </div>
+  <p class="text-dark fw-bold opacity-75 fs-5">Student Management & AI Training Portal</p>
+</header>
+
+<div class="card premium-glass-card p-4 shadow-lg border-0 mb-5 animate-in stagger-1">
+  <div class="d-flex align-items-center gap-3 mb-4">
+    <span class="section-icon bg-primary text-white shadow-sm">👤</span>
+    <h3 class="h6 fw-black mb-0 text-dark">Register New Student</h3>
+  </div>
+  <form method="post" action="/admin/students/add" class="row g-3 align-items-end">
+    <div class="col-md-3">
+      <label class="small fw-black text-dark mb-1 d-block">Roll Number</label>
+      <input class="form-control bg-light border-0 py-2 shadow-none" name="roll_no" required placeholder="e.g. 101" />
+    </div>
+    <div class="col-md-4">
+      <label class="small fw-black text-dark mb-1 d-block">Student Full Name</label>
+      <input class="form-control bg-light border-0 py-2 shadow-none" name="name" required placeholder="Enter name" />
+    </div>
+    <div class="col-md-3">
+      <label class="small fw-black text-dark mb-1 d-block">Access Password</label>
+      <input class="form-control bg-light border-0 py-2 shadow-none" name="password" type="password" required placeholder="Min 4 chars" />
+    </div>
+    <div class="col-md-2">
+      <button type="submit" class="btn btn-primary w-100 glow-button py-2 fw-bold">Add Student</button>
+    </div>
+  </form>
+</div>
+
+<div class="d-flex flex-wrap gap-3 mb-4 animate-in stagger-2">
+  <form method="post" action="/admin/model/train" class="d-inline" onsubmit="return confirm('Sync AI database?');">
+    <button type="submit" class="btn btn-success px-4 py-2 shadow-sm fw-bold">🧠 Sync & Train AI Model</button>
+  </form>
+  <a href="/admin/reports/attendance.csv" class="btn btn-dark px-4 py-2 shadow-sm fw-bold">📊 Download Attendance CSV</a>
+</div>
+
+<div class="card premium-glass-card shadow-lg border-0 animate-in stagger-3 overflow-hidden">
+  <div class="card-header bg-white bg-opacity-50 border-0 p-4 d-flex justify-content-between align-items-center">
+    <h3 class="h6 fw-black mb-0 text-dark">Student Directory</h3>
+    <span class="badge bg-primary text-white rounded-pill px-3">{{ students|length }} Active Accounts</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0 align-middle">
+      <thead class="bg-primary bg-opacity-10 text-primary">
+        <tr>
+          <th class="px-4 py-3 border-0">Photo</th>
+          <th class="py-3 border-0">Student Identity</th>
+          <th class="py-3 border-0 d-none d-lg-table-cell">Training Progress</th>
+          <th class="py-3 border-0">Actions & Uploads</th>
+          <th class="px-4 py-3 border-0 text-end">Delete</th>
+        </tr>
+      </thead>
+      <tbody class="text-dark">
+        {% for s in students %}
+        <tr class="border-top border-light">
+          <td class="px-4 py-3" style="width:100px">
+            <div class="position-relative">
+              {% if s.photo_url %}
+              <img src="{{ s.photo_url }}" alt="" class="rounded-4 shadow-sm border border-2 border-white" width="64" height="64" style="object-fit:cover" />
+              {% else %}
+              <div class="bg-light rounded-4 d-flex align-items-center justify-content-center" style="width:64px; height:64px;">
+                <span class="fs-4 opacity-25">👤</span>
+              </div>
+              {% endif %}
+            </div>
+          </td>
+          <td class="py-3">
+            <div class="fw-black text-dark fs-6">{{ s.name }}</div>
+            <div class="small fw-bold text-muted">Roll: {{ s.roll_no }}</div>
+          </td>
+          <td class="py-3 d-none d-lg-table-cell">
+            <div class="d-flex align-items-center gap-2 mb-1">
+              <span class="small fw-bold">{{ s.sample_count }}/{{ s.required_samples }}</span>
+              {% if s.ready_for_training %}
+              <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-10 rounded-pill small">Ready</span>
+              {% else %}
+              <span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-10 rounded-pill small">Incomplete</span>
+              {% endif %}
+            </div>
+            <div class="progress rounded-pill shadow-none" style="height: 6px; width: 120px; background: rgba(0,0,0,0.05);">
+              <div class="progress-bar bg-success rounded-pill" style="width: {{ (s.sample_count / s.required_samples * 100)|round|int if s.sample_count < s.required_samples else 100 }}%"></div>
+            </div>
+          </td>
+          <td class="py-3">
+            <div class="d-flex flex-column gap-2" style="max-width: 320px;">
+              <form method="post" action="/admin/students/photo" enctype="multipart/form-data" class="d-flex gap-2">
+                <input type="hidden" name="roll_no" value="{{ s.roll_no }}" />
+                <input type="file" name="image_file" accept="image/*" class="form-control form-control-sm bg-white border-0 shadow-sm" required />
+                <button type="submit" class="btn btn-primary btn-sm px-3 shadow-sm fw-bold">Upload Profile</button>
+              </form>
+              <form method="post" action="/admin/students/samples" enctype="multipart/form-data" class="d-flex gap-2">
+                <input type="hidden" name="roll_no" value="{{ s.roll_no }}" />
+                <input type="file" name="image_files" accept="image/*" multiple class="form-control form-control-sm bg-white border-0 shadow-sm" required />
+                <button type="submit" class="btn btn-success btn-sm px-3 shadow-sm fw-bold">Add Samples</button>
+              </form>
+              <div class="text-muted" style="font-size: 0.65rem; line-height: 1.2;">
+                * Samples are used for AI training (Multiple images required).
+              </div>
+            </div>
+          </td>
+          <td class="px-4 py-3 text-end">
+            <form method="post" action="/admin/students/delete" onsubmit="return confirm('Delete student {{ s.roll_no }}?');">
+              <input type="hidden" name="roll_no" value="{{ s.roll_no }}" />
+              <button type="submit" class="btn btn-outline-danger btn-sm rounded-3">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="5" class="text-center py-5 text-muted fw-bold">No students registered yet.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

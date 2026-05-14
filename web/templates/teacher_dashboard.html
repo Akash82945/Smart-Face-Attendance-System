@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teacher Dashboard</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <main class="container">
+    <header class="brand brand-with-logo">
+      <div class="college-logo" aria-label="College Logo">KCET</div>
+      <div class="brand-copy">
+        <span class="brand-tag">Official Portal</span>
+        <h2 class="college-name">Khalsa College of Engineering and Technology</h2>
+      </div>
+    </header>
+    <div class="topbar">
+      <h1>Teacher Dashboard</h1>
+      <form method="post" action="/logout"><button type="submit" class="logout-btn">Logout</button></form>
+    </div>
+    <section class="auth-hero glass">
+      <div class="pill subtle-float"><span class="pill-dot"></span> Teacher Panel • Control Center</div>
+      <h2 class="gradient-text" style="margin: 12px 0 8px; font-size: clamp(1.35rem, 2.4vw, 1.85rem);">Manage attendance like a pro</h2>
+      <p class="intro" style="margin: 0 0 10px;">Register students, control attendance sessions, confirm entries, and train the model — all section‑wise.</p>
+      <div class="stat-row">
+        <div class="stat-card"><div class="k">Student ops</div><div class="v">Register</div></div>
+        <div class="stat-card"><div class="k">Attendance</div><div class="v">Review</div></div>
+        <div class="stat-card"><div class="k">Model</div><div class="v">Train</div></div>
+      </div>
+    </section>
+
+    <div class="card glass" style="padding: 14px 16px;">
+      <div class="d-flex flex-wrap gap-2" style="justify-content: space-between; align-items: center;">
+        <div class="d-flex flex-wrap gap-2">
+          <a href="#sec-students" class="pill" style="text-decoration:none;"><span class="pill-dot"></span> Students</a>
+          <a href="#sec-attendance" class="pill" style="text-decoration:none;"><span class="pill-dot"></span> Attendance</a>
+          <a href="#sec-status" class="pill" style="text-decoration:none;"><span class="pill-dot"></span> Status control</a>
+          <a href="#sec-model" class="pill" style="text-decoration:none;"><span class="pill-dot"></span> Model</a>
+          <a href="#sec-session" class="pill" style="text-decoration:none;"><span class="pill-dot"></span> Session</a>
+        </div>
+        <div class="muted-text" style="margin:0;">Tip: click a section title to collapse.</div>
+      </div>
+    </div>
+
+    <section id="sec-students" class="card glass" data-collapsible="true">
+      <h2 class="section-title"><span class="section-icon">👤</span> Student Management</h2>
+      <p class="muted-text">Create student accounts and quickly view the enrolled list.</p>
+      <div class="grid">
+        <input id="reg-roll" placeholder="Roll No" />
+        <input id="reg-name" placeholder="Name" />
+        <input id="reg-pass" placeholder="Password" type="password" />
+      </div>
+      <div class="row">
+        <button onclick="registerStudent()">Register Student</button>
+        <button onclick="loadStudents()">Load Student List</button>
+      </div>
+      <p id="reg-msg"></p>
+      <div id="students-list" class="mt-2"></div>
+    </section>
+
+    <section id="sec-attendance" class="card glass" data-collapsible="true">
+      <h2 class="section-title"><span class="section-icon">📊</span> Attendance Review</h2>
+      <p class="muted-text">Today’s summary + quick confirmation for pending entries.</p>
+      <div class="row">
+        <button onclick="loadTodaySummary()">Refresh Summary</button>
+        <button onclick="confirmAttendance()">Confirm by Roll</button>
+      </div>
+      <div id="today-summary" class="mt-2"></div>
+      <div class="grid" style="margin-top: 10px;">
+        <input id="confirm-roll" placeholder="Roll No" />
+        <input id="confirm-subject" placeholder="Subject (optional)" />
+      </div>
+      <p id="confirm-msg"></p>
+    </section>
+
+    <section id="sec-status" class="card glass" data-collapsible="true">
+      <h2 class="section-title"><span class="section-icon">📌</span> Today Status Control</h2>
+      <p class="muted-text">See pending/present/absent and take action to reduce proxy attendance.</p>
+      <div class="grid">
+        <input id="status-subject" placeholder="Subject (optional, e.g. Math)" />
+      </div>
+      <button onclick="loadTodayStudentStatus()">Load Today Status</button>
+      <p id="status-msg"></p>
+      <h3>Pending Students</h3>
+      <div id="pending-list"></div>
+      <h3>Present Students</h3>
+      <div id="present-list"></div>
+      <h3>Absent Students</h3>
+      <div id="absent-list"></div>
+    </section>
+
+    <section id="sec-model" class="card glass" data-collapsible="true">
+      <h2 class="section-title"><span class="section-icon">🤖</span> Model Training</h2>
+      <p class="muted-text">After students collect face samples, rebuild embeddings once.</p>
+      <button onclick="trainModel()">Train / Rebuild Model</button>
+      <p id="train-msg"></p>
+    </section>
+
+    <section id="sec-session" class="card glass" data-collapsible="true">
+      <h2 class="section-title"><span class="section-icon">🎯</span> Attendance Session Control</h2>
+      <p class="muted-text">Enable/disable attendance permissions with subject-based control.</p>
+      <div class="grid">
+        <input id="session-subject" placeholder="Subject (required)" />
+      </div>
+      <div class="row">
+        <button onclick="startAttendanceSession()">Enable Attendance</button>
+        <button onclick="stopAttendanceSession()">Disable Attendance</button>
+      </div>
+      <p id="session-msg"></p>
+      <div id="session-info"></div>
+    </section>
+    <footer class="site-footer">Crafted by <span class="team-name">Byte Force</span> Team</footer>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,128 @@
+{% extends "base_admin.html" %}
+{% block title %}Attendance{% endblock %}
+{% block content %}
+<h1 class="h3 mb-2">Attendance &amp; analytics</h1>
+<p class="text-muted mb-4">Today’s snapshot, subject breakdown, recent log, and CSV export.</p>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <div class="small text-muted">Total enrolled</div>
+        <div class="fs-4 fw-bold">{{ total_students }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <div class="small text-muted">Present (confirmed)</div>
+        <div class="fs-4 fw-bold text-success">{{ present }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <div class="small text-muted">Pending</div>
+        <div class="fs-4 fw-bold text-warning">{{ pending }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body">
+        <div class="small text-muted">Absent (est.)</div>
+        <div class="fs-4 fw-bold text-secondary">{{ absent }}</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white fw-semibold">Today ({{ today }}) — by subject &amp; status</div>
+      <div class="card-body">
+        {% if by_subject %}
+        <div class="table-responsive">
+          <table class="table table-sm mb-0">
+            <thead><tr><th>Subject</th><th>Status</th><th class="text-end">Count</th></tr></thead>
+            <tbody>
+              {% for row in by_subject %}
+              <tr>
+                <td>{{ row.Subject }}</td>
+                <td><span class="badge text-bg-light text-dark">{{ row.Status }}</span></td>
+                <td class="text-end">{{ row.count }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="text-muted mb-0">No attendance rows for today yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white fw-semibold">Download report</div>
+      <div class="card-body">
+        <p class="small text-muted">Export CSV (UTF-8 with BOM for Excel). Optional date filter:</p>
+        <form class="row g-2 align-items-end" method="get" action="/admin/reports/attendance.csv">
+          <div class="col-6 col-md-4">
+            <label class="form-label small mb-0">From</label>
+            <input type="date" name="date_from" class="form-control form-control-sm" />
+          </div>
+          <div class="col-6 col-md-4">
+            <label class="form-label small mb-0">To</label>
+            <input type="date" name="date_to" class="form-control form-control-sm" />
+          </div>
+          <div class="col-12 col-md-4">
+            <button type="submit" class="btn btn-primary w-100">Download CSV</button>
+          </div>
+        </form>
+        <a href="/admin/reports/attendance.csv" class="btn btn-outline-secondary btn-sm mt-2">Full export (no filter)</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <span>Recent attendance log</span>
+    <span class="badge text-bg-light text-dark">{{ row_count }} rows total</span>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive" style="max-height:420px">
+      <table class="table table-sm table-hover mb-0">
+        <thead class="table-light sticky-top">
+          <tr>
+            <th>Roll</th>
+            <th>Name</th>
+            <th>Subject</th>
+            <th>Date</th>
+            <th>Time</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in recent_rows %}
+          <tr>
+            <td>{{ r['Roll No'] }}</td>
+            <td>{{ r['Name'] }}</td>
+            <td>{{ r['Subject'] }}</td>
+            <td>{{ r['Date'] }}</td>
+            <td>{{ r['Time'] }}</td>
+            <td><span class="badge rounded-pill {% if r['Status'] == 'Confirmed' %}text-bg-success{% elif r['Status'] == 'Pending' %}text-bg-warning text-dark{% else %}text-bg-secondary{% endif %}">{{ r['Status'] }}</span></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-4">No attendance records.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

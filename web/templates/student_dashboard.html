@@ -1,0 +1,142 @@
+{% extends "base_student.html" %}
+
+{% block content %}
+<div class="container-fluid py-4">
+  <!-- College Header -->
+  <div class="d-flex justify-content-between align-items-center mb-4 animate-in">
+    <div>
+      <h2 class="fw-black text-dark mb-1" style="font-size: 1.5rem;">Welcome, {{ user.name if user else 'Student' }} 👋</h2>
+      <p class="small text-muted mb-0 fw-bold">Khalsa College of Engineering & Technology · Face Attendance System</p>
+    </div>
+    <div class="text-end">
+      <div class="small fw-bold text-primary">{{ user.username if user else '' }}</div>
+      <div class="small text-muted">Byte Force Team</div>
+    </div>
+  </div>
+
+  <div class="row g-4 mb-4 animate-in">
+    <!-- Present -->
+    <div class="col-md-4">
+      <div class="card premium-glass-card p-4 border-0 shadow-lg text-center h-100" style="background: linear-gradient(135deg, rgba(99,102,241,0.1) 0%, rgba(255,255,255,0.7) 100%);">
+        <div class="display-6 fw-black text-primary mb-1">{{ stats.total_present }}</div>
+        <div class="small fw-black text-primary text-uppercase">Days Present</div>
+      </div>
+    </div>
+    <!-- Absent -->
+    <div class="col-md-4">
+      <div class="card premium-glass-card p-4 border-0 shadow-lg text-center h-100" style="background: linear-gradient(135deg, rgba(239,68,68,0.1) 0%, rgba(255,255,255,0.7) 100%);">
+        <div class="display-6 fw-black text-danger mb-1">{{ stats.total_absent }}</div>
+        <div class="small fw-black text-danger text-uppercase">Days Absent</div>
+      </div>
+    </div>
+    <!-- Profile Photo -->
+    <div class="col-md-4">
+      <div class="card premium-glass-card p-3 border-0 shadow-lg h-100">
+        <div class="d-flex align-items-center gap-3">
+          <img id="profile-photo" src="/static/placeholder.jpg" class="rounded-circle shadow-sm border border-3 border-white" style="width: 70px; height: 70px; object-fit: cover;" />
+          <div class="flex-grow-1">
+            <div class="fw-black text-dark">{{ user.name if user else 'Student' }}</div>
+            <div class="small text-muted mb-1">ID: {{ user.username if user else '' }}</div>
+            <input type="file" id="profile-photo-input" class="form-control form-control-sm" accept="image/*" style="font-size: 0.7rem;" />
+            <button class="btn btn-primary btn-sm w-100 mt-1 fw-bold rounded-pill" style="font-size: 0.7rem;" onclick="uploadProfilePhoto()">📷 Update Photo</button>
+            <p id="profile-msg" class="mb-0 mt-1 small fw-bold text-success" style="font-size: 0.65rem;"></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Attendance Marking -->
+  <div id="overview-section" class="card premium-glass-card p-4 border-0 shadow-lg animate-in stagger-1 mb-4">
+    <div class="d-flex align-items-center gap-3 mb-3">
+      <span class="section-icon bg-primary text-white shadow-sm">📸</span>
+      <h3 class="h5 fw-black mb-0 text-dark">Mark Attendance</h3>
+    </div>
+    <div class="row align-items-center">
+      <div class="col-lg-5">
+        <div class="position-relative rounded-4 overflow-hidden shadow-sm bg-black" style="aspect-ratio: 4/3; max-width: 400px; margin: 0 auto;">
+          <video id="video" class="w-100 h-100 object-fit-cover" autoplay playsinline muted></video>
+          <canvas id="canvas" class="d-none"></canvas>
+        </div>
+      </div>
+      <div class="col-lg-7">
+        <div class="d-grid gap-2 mt-3 mt-lg-0">
+          <button id="mark-btn" class="btn btn-primary btn-lg py-3 fw-black rounded-pill shadow-lg animate-pulse" onclick="markAttendance()" disabled>Mark Now</button>
+          <button class="btn btn-outline-dark py-2 fw-bold rounded-pill" onclick="startCamera()">Start Camera</button>
+        </div>
+        <div id="session-status" class="alert alert-info mt-3 small fw-bold border-0 rounded-4"></div>
+        <p id="mark-msg" class="mt-2 text-center small fw-bold text-primary"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Analytics (Compact) -->
+  <div id="analytics-section" class="card premium-glass-card p-4 border-0 shadow-lg animate-in stagger-2 mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div class="d-flex align-items-center gap-3">
+        <span class="section-icon bg-success text-white shadow-sm">📈</span>
+        <h3 class="h5 fw-black mb-0 text-dark">Attendance Analytics</h3>
+      </div>
+      <button class="btn btn-primary btn-sm px-3 rounded-pill fw-bold" onclick="loadStudentSummary()">🔄 Refresh</button>
+    </div>
+    <div class="row g-3">
+      <div class="col-md-6">
+        <div class="p-2 rounded-4 bg-white border border-light">
+          <div style="height: 180px;">
+            <canvas id="dailyChart"></canvas>
+          </div>
+          <div id="daily-summary" class="mt-1 small text-center fw-bold opacity-50"></div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="p-2 rounded-4 bg-white border border-light">
+          <div style="height: 180px;">
+            <canvas id="weeklyChart"></canvas>
+          </div>
+          <div id="weekly-summary" class="mt-1 small text-center fw-bold opacity-50"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. History -->
+  <div id="history-section" class="card premium-glass-card p-4 border-0 shadow-lg animate-in stagger-3 mb-4">
+    <div class="d-flex align-items-center gap-3 mb-3">
+      <span class="section-icon bg-info text-white shadow-sm">📅</span>
+      <h3 class="h5 fw-black mb-0 text-dark">Detailed History</h3>
+    </div>
+    <div class="row g-3">
+      <div class="col-md-6"><div id="daily-subject"></div></div>
+      <div class="col-md-6"><div id="weekly-subject"></div></div>
+    </div>
+  </div>
+
+  <!-- 5. AI Setup -->
+  <div id="profile-section" class="card premium-glass-card p-4 border-0 shadow-lg animate-in stagger-4 mb-4">
+    <div class="d-flex align-items-center gap-3 mb-3">
+      <span class="section-icon bg-warning text-white shadow-sm">🧠</span>
+      <h3 class="h5 fw-black mb-0 text-dark">AI Face Samples</h3>
+    </div>
+    {% if not stats.ready_for_training %}
+      <div class="progress rounded-pill mb-3" style="height: 8px;">
+        {% set progress = (stats.sample_count / stats.required_samples * 100)|round if stats.required_samples and stats.required_samples > 0 else 0 %}
+        <div class="progress-bar bg-primary" style="width: {{ progress }}%"></div>
+      </div>
+      <div class="small text-muted mb-3">{{ stats.sample_count }}/{{ stats.required_samples }} samples collected</div>
+      <div class="d-flex gap-2">
+        <button class="btn btn-outline-primary btn-sm flex-grow-1" onclick="captureSample()">Capture Single</button>
+        <button class="btn btn-success btn-sm flex-grow-1" onclick="captureSampleFast()">⚡ Fast Capture</button>
+      </div>
+    {% else %}
+      <div class="alert alert-success border-0 rounded-4 py-3 text-center mb-0">
+        ✅ AI Face Data Complete ({{ stats.sample_count }} samples)
+      </div>
+    {% endif %}
+    <p id="sample-msg" class="small mt-2 text-center fw-bold"></p>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="/static/app.js"></script>
+{% endblock %}
