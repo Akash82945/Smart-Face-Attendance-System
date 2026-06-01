@@ -30,7 +30,9 @@ from src.services.auth_service import (
 )
 from src.services.recognition_service import recognize_from_image_bytes
 from src.services.training_service import train_model
-from config import DATASET_DIR, SAMPLES_REQUIRED, EMBEDDINGS_DB_PATH
+from config import DATASET_DIR, EMBEDDINGS_DB_PATH, EMBEDDINGS_DIR, SAMPLES_REQUIRED
+from src.api.face_routes import face_router
+from src.services.embedding_service import get_embedding_store
 from src.services.facenet_mtcnn_service import extract_largest_aligned_face_rgb
 
 app = FastAPI(title="Face Attendance Web")
@@ -98,7 +100,11 @@ def api_overview():
     today_df = df[df["Date"].astype(str) == today] if "Date" in df.columns else df.iloc[0:0]
 
     # Fallback: if no logs exist, approximate from users.
-    present_today = int((today_df["Status"] == "Present").sum()) if "Status" in today_df.columns else 0
+    present_today = (
+        int(today_df["Status"].isin(["Confirmed", "Present"]).sum())
+        if "Status" in today_df.columns
+        else 0
+    )
     absent_today = max(0, total_students - present_today)
 
     return {
@@ -109,8 +115,8 @@ def api_overview():
     }
 
 
-@api.get("/students")
-def api_students(q: str = "", department: str = "", page: int = 1, pageSize: int = 10, sort: str = "name", dir: str = "asc"):
+@api.get("/student-table")
+def api_student_table(q: str = "", department: str = "", page: int = 1, pageSize: int = 10, sort: str = "name", dir: str = "asc"):
     """Students list for table."""
     users = load_users()
     rows = []
@@ -175,7 +181,11 @@ def api_weekly():
         d = (datetime.now() - pd.Timedelta(days=i)).strftime("%Y-%m-%d")
         day_name = (datetime.now() - pd.Timedelta(days=i)).strftime("%a")
         ddf = df[df["Date"].astype(str) == d] if "Date" in df.columns else df.iloc[0:0]
-        present = int((ddf["Status"] == "Present").sum()) if "Status" in ddf.columns else 0
+        present = (
+            int(ddf["Status"].isin(["Confirmed", "Present"]).sum())
+            if "Status" in ddf.columns
+            else 0
+        )
         total = int(len(ddf))
         days.append({"day": day_name, "present": present, "absent": max(0, total - present)})
     return {"items": days}
@@ -192,7 +202,11 @@ def api_monthly():
         if len(mdf) == 0:
             out.append({"month": month_name, "attendanceRate": 0})
             continue
-        present = int((mdf["Status"] == "Present").sum()) if "Status" in mdf.columns else 0
+        present = (
+            int(mdf["Status"].isin(["Confirmed", "Present"]).sum())
+            if "Status" in mdf.columns
+            else 0
+        )
         rate = round((present / max(1, len(mdf))) * 100)
         out.append({"month": month_name, "attendanceRate": rate})
     return {"items": out}
@@ -212,6 +226,11 @@ def api_notifications(limit: int = 10):
 
 
 app.include_router(api)
+app.include_router(face_router, prefix="/api")
+
+
+def _embeddings_ready() -> bool:
+    return get_embedding_store().gallery_ready() or os.path.exists(EMBEDDINGS_DB_PATH)
 
 
 @app.get("/")
@@ -684,7 +703,7 @@ def api_train_model(request: Request):
         return JSONResponse({"ok": False, "message": "Unauthorized"}, status_code=401)
 
     train_model()
-    if not os.path.exists(EMBEDDINGS_DB_PATH):
+    if not _embeddings_ready():
         return {"ok": False, "message": "Embeddings not built. Ensure student samples exist first."}
     return {"ok": True, "message": "Model trained successfully."}
 
@@ -757,6 +776,56 @@ async def api_student_profile_photo(request: Request, image_file: UploadFile):
         "ok": True,
         "message": "Profile photo updated successfully.",
         "photo_url": f"/media/{roll_no}.jpg?ts={int(datetime.now().timestamp())}",
+    }
+
+
+@app.get("/api/attendance/my-today-status")
+def api_my_today_status(request: Request):
+    """Return the logged-in student's attendance status for today."""
+    user, redirect = require_role(request, ("student",))
+    if redirect:
+        return JSONResponse({"ok": False, "message": "Unauthorized"}, status_code=401)
+
+    roll_no = str(user["username"])
+    today = datetime.now().strftime("%Y-%m-%d")
+    df = _attendance_df()
+    tdf = df[(df["Roll No"].astype(str) == roll_no) & (df["Date"].astype(str) == today)].copy()
+
+    if tdf.empty:
+        return {
+            "ok": True,
+            "marked": False,
+            "status": "Not Marked",
+            "subject": "",
+            "time": "",
+            "records": [],
+        }
+
+    records = []
+    for _, row in tdf.iterrows():
+        records.append({
+            "subject": str(row.get("Subject", "")),
+            "status": str(row.get("Status", "")),
+            "time": str(row.get("Time", "")),
+        })
+
+    # Overall status: pick best status
+    statuses = tdf["Status"].tolist()
+    if "Confirmed" in statuses or "Present" in statuses:
+        overall = "Present"
+    elif "Pending" in statuses:
+        overall = "Pending"
+    else:
+        overall = str(statuses[0]) if statuses else "Not Marked"
+
+    latest = tdf.iloc[-1]
+    return {
+        "ok": True,
+        "marked": True,
+        "status": overall,
+        "subject": str(latest.get("Subject", "")),
+        "time": str(latest.get("Time", "")),
+        "records": records,
     }
 
 
@@ -1006,7 +1075,7 @@ def admin_train_model_form(request: Request):
     if redirect:
         return redirect
     train_model()
-    if not os.path.exists(EMBEDDINGS_DB_PATH):
+    if not _embeddings_ready():
         q = urllib.parse.urlencode(
             {"msg": "Embeddings not built. Add face samples in Dataset folders first.", "ok": "0"}
         )

@@ -1,4 +1,4 @@
-"""SQLite storage for face embeddings."""
+"""Legacy SQLite embedding store (mirrors JSON gallery for compatibility)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import os
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Dict, List, Optional, Tuple
+from typing import List, Optional
 
 import numpy as np
 
@@ -51,8 +51,7 @@ def init_db(db_path: str = EMBEDDINGS_DB_PATH) -> None:
 
 
 def _to_blob(vec: np.ndarray) -> bytes:
-    v = np.asarray(vec, dtype=np.float32).reshape(-1)
-    return v.tobytes()
+    return np.asarray(vec, dtype=np.float32).reshape(-1).tobytes()
 
 
 def _from_blob(blob: bytes, dim: int) -> np.ndarray:
@@ -110,10 +109,18 @@ def insert_sample_embedding(
 class EmbeddingGallery:
     roll_nos: List[str]
     names: List[str]
-    embeddings: np.ndarray  # shape (N, D), float32, expected L2-normalized
+    embeddings: np.ndarray
 
 
 def load_student_gallery(db_path: str = EMBEDDINGS_DB_PATH) -> EmbeddingGallery:
+    """Load gallery from JSON store first, then SQLite fallback."""
+    from src.services.embedding_service import get_embedding_store
+
+    store = get_embedding_store()
+    json_gallery = store.load_gallery()
+    if json_gallery.embeddings.shape[0] > 0:
+        return json_gallery
+
     init_db(db_path)
     with _connect(db_path) as conn:
         rows = conn.execute(
@@ -131,16 +138,17 @@ def load_student_gallery(db_path: str = EMBEDDINGS_DB_PATH) -> EmbeddingGallery:
     if not vecs:
         return EmbeddingGallery(roll_nos=[], names=[], embeddings=np.zeros((0, 512), dtype=np.float32))
 
-    D = int(vecs[0].size)
-    emb = np.vstack([v.reshape(1, D) for v in vecs]).astype(np.float32, copy=False)
+    dim = int(vecs[0].size)
+    emb = np.vstack([v.reshape(1, dim) for v in vecs]).astype(np.float32, copy=False)
     return EmbeddingGallery(roll_nos=roll_nos, names=names, embeddings=emb)
 
 
 def delete_student_embeddings(roll_no: str, db_path: str = EMBEDDINGS_DB_PATH) -> None:
-    """Remove all stored embeddings for a student (gallery + per-sample rows)."""
+    from src.services.embedding_service import get_embedding_store
+
+    get_embedding_store().delete_student(roll_no)
     init_db(db_path)
     key = str(roll_no).strip()
     with _connect(db_path) as conn:
         conn.execute("DELETE FROM student_embeddings WHERE roll_no = ?;", (key,))
         conn.execute("DELETE FROM sample_embeddings WHERE roll_no = ?;", (key,))
-

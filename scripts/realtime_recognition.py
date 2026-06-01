@@ -8,7 +8,7 @@ import numpy as np
 
 from config import COSINE_SIMILARITY_THRESHOLD
 from src.services.attendance_service import mark_attendance
-from src.services.embedding_db import load_student_gallery
+from src.services.embedding_service import load_student_gallery
 from src.services.facenet_mtcnn_service import batch_cosine_similarity, detect_and_embed_bgr
 
 

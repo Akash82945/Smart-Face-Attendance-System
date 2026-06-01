@@ -1,6 +1,18 @@
 async function postForm(url, formData) {
   const res = await fetch(url, { method: "POST", body: formData });
-  return await res.json();
+  const contentType = res.headers.get("content-type") || "";
+  if (contentType.includes("application/json")) {
+    const data = await res.json();
+    if (!res.ok && data.ok === undefined) {
+      return { ok: false, message: data.message || data.detail || `Request failed (${res.status}).` };
+    }
+    return data;
+  }
+  const text = await res.text();
+  if (!res.ok) {
+    return { ok: false, message: text || `Request failed (${res.status}).` };
+  }
+  return { ok: true, message: text || "Done." };
 }
 
 function setText(id, text) {
@@ -74,7 +86,7 @@ function renderKeyValueTable(target, data) {
 }
 
 function setDataCollectionVisibility(readyForTraining, sampleCount, requiredSamples) {
-  const card = document.getElementById("data-collection-card");
+  const card = document.getElementById("data-collection-card") || document.getElementById("profile-section");
   const profileMsg = document.getElementById("profile-msg");
   if (!card) return;
   if (readyForTraining) {
@@ -193,11 +205,16 @@ function renderStatusList(targetId, rows, actionType, subject) {
         <td>${s.roll_no || ""}</td>
         <td>${s.name || ""}</td>
         <td><span class="status-badge status-${(s.status || "").toLowerCase()}">${s.status || ""}</span></td>
-        <td><button class="small-btn" onclick="updateStudentStatus('${s.roll_no}', '${actionValue}', '${subject || ""}')">${actionLabel}</button></td>
+        <td><button class="small-btn" data-roll="${s.roll_no || ""}" data-status="${actionValue}" data-subject="${subject || ""}">${actionLabel}</button></td>
       </tr>`
     )
     .join("");
   target.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Roll No</th><th>Name</th><th>Status</th><th>Action</th></tr></thead><tbody>${tableRows}</tbody></table></div>`;
+  target.querySelectorAll("button[data-roll]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      updateStudentStatus(btn.dataset.roll, btn.dataset.status, btn.dataset.subject);
+    });
+  });
 }
 
 async function loadTodayStudentStatus() {
@@ -305,15 +322,177 @@ function captureDataUrl(options = {}) {
 async function markAttendance() {
   const imageData = captureDataUrl({ width: 640, height: 480, quality: 0.85 });
   const msg = document.getElementById("mark-msg");
+  const resultBox = document.getElementById("mark-result-box");
+  const resultIcon = document.getElementById("mark-result-icon");
+  const resultText = document.getElementById("mark-result-text");
+  const resultDetail = document.getElementById("mark-result-detail");
+  const markBtn = document.getElementById("mark-btn");
+
   if (!imageData) {
     if (msg) msg.textContent = "Please start camera first and wait 1-2 seconds.";
     return;
   }
+
+  // Show loading state
+  if (markBtn) {
+    markBtn.disabled = true;
+    markBtn.textContent = "⏳ Processing...";
+  }
+  if (msg) msg.textContent = "";
+  if (resultBox) resultBox.style.display = "none";
+
   const form = new FormData();
   form.append("image_data", imageData);
-  const data = await postForm("/api/attendance/mark", form);
-  if (msg) msg.textContent = data.message || JSON.stringify(data);
+
+  try {
+    const data = await postForm("/api/attendance/mark", form);
+
+    if (data.ok) {
+      // SUCCESS
+      if (resultBox) {
+        resultBox.style.display = "block";
+        resultBox.style.background = "linear-gradient(135deg, rgba(16,185,129,0.12) 0%, rgba(16,185,129,0.04) 100%)";
+        resultBox.style.border = "2px solid rgba(16,185,129,0.3)";
+      }
+      if (resultIcon) resultIcon.textContent = "✅";
+      if (resultText) {
+        resultText.textContent = "Attendance Marked Successfully!";
+        resultText.style.color = "#059669";
+      }
+      if (resultDetail) {
+        const conf = data.confidence ? ` (Confidence: ${(data.confidence * 100).toFixed(1)}%)` : "";
+        resultDetail.textContent = `${data.name || ""}${conf} — ${data.message || ""}`;
+      }
+      // Refresh today's status card
+      if (typeof loadTodayStatus === "function") {
+        await loadTodayStatus();
+      }
+    } else {
+      // FAILED
+      if (resultBox) {
+        resultBox.style.display = "block";
+        resultBox.style.background = "linear-gradient(135deg, rgba(239,68,68,0.12) 0%, rgba(239,68,68,0.04) 100%)";
+        resultBox.style.border = "2px solid rgba(239,68,68,0.3)";
+      }
+      if (resultIcon) resultIcon.textContent = "❌";
+      if (resultText) {
+        resultText.textContent = "Attendance Not Marked";
+        resultText.style.color = "#dc2626";
+      }
+      if (resultDetail) resultDetail.textContent = data.message || "Unknown error occurred.";
+    }
+  } catch (err) {
+    if (resultBox) {
+      resultBox.style.display = "block";
+      resultBox.style.background = "linear-gradient(135deg, rgba(239,68,68,0.12) 0%, rgba(239,68,68,0.04) 100%)";
+      resultBox.style.border = "2px solid rgba(239,68,68,0.3)";
+    }
+    if (resultIcon) resultIcon.textContent = "⚠️";
+    if (resultText) {
+      resultText.textContent = "Connection Error";
+      resultText.style.color = "#dc2626";
+    }
+    if (resultDetail) resultDetail.textContent = "Failed to reach server. Check your connection.";
+    console.error("markAttendance error:", err);
+  } finally {
+    // Re-enable button
+    if (markBtn) {
+      markBtn.textContent = "Mark Now";
+      // Re-check if session is still active
+      try {
+        const sessionRes = await fetch("/api/attendance/session");
+        const sessionData = await sessionRes.json();
+        markBtn.disabled = !sessionData.session?.active;
+      } catch (_) {
+        markBtn.disabled = false;
+      }
+    }
+  }
 }
+
+async function loadTodayStatus() {
+  const statusBox = document.getElementById("today-status-box");
+  const statusIcon = document.getElementById("today-status-icon");
+  const statusLabel = document.getElementById("today-status-label");
+  const statusDetail = document.getElementById("today-status-detail");
+  const statusTime = document.getElementById("today-status-time-text");
+  const recordsDiv = document.getElementById("today-status-records");
+  if (!statusBox) return;
+
+  try {
+    const res = await fetch("/api/attendance/my-today-status");
+    const data = await res.json();
+    if (!data.ok) return;
+
+    if (!data.marked) {
+      // NOT MARKED
+      statusBox.style.background = "linear-gradient(135deg, rgba(239,68,68,0.08) 0%, rgba(239,68,68,0.02) 100%)";
+      statusBox.style.border = "2px solid rgba(239,68,68,0.15)";
+      if (statusIcon) statusIcon.textContent = "❌";
+      if (statusLabel) {
+        statusLabel.textContent = "Not Marked";
+        statusLabel.className = "fw-black text-danger";
+        statusLabel.style.fontSize = "1.1rem";
+      }
+      if (statusDetail) statusDetail.textContent = "Attendance has not been marked yet today";
+      if (statusTime) statusTime.textContent = "";
+      if (recordsDiv) recordsDiv.style.display = "none";
+    } else if (data.status === "Pending") {
+      // PENDING
+      statusBox.style.background = "linear-gradient(135deg, rgba(245,158,11,0.10) 0%, rgba(245,158,11,0.03) 100%)";
+      statusBox.style.border = "2px solid rgba(245,158,11,0.2)";
+      if (statusIcon) statusIcon.textContent = "⏳";
+      if (statusLabel) {
+        statusLabel.textContent = "Pending Confirmation";
+        statusLabel.className = "fw-black";
+        statusLabel.style.fontSize = "1.1rem";
+        statusLabel.style.color = "#d97706";
+      }
+      if (statusDetail) statusDetail.textContent = `Marked for ${data.subject || "class"} — waiting for teacher confirmation`;
+      if (statusTime) statusTime.textContent = data.time ? `at ${data.time}` : "";
+    } else {
+      // PRESENT / CONFIRMED
+      statusBox.style.background = "linear-gradient(135deg, rgba(16,185,129,0.10) 0%, rgba(16,185,129,0.03) 100%)";
+      statusBox.style.border = "2px solid rgba(16,185,129,0.2)";
+      if (statusIcon) statusIcon.textContent = "✅";
+      if (statusLabel) {
+        statusLabel.textContent = "Attendance Marked Successfully";
+        statusLabel.className = "fw-black text-success";
+        statusLabel.style.fontSize = "1.1rem";
+      }
+      if (statusDetail) statusDetail.textContent = `Present for ${data.subject || "class"} today`;
+      if (statusTime) statusTime.textContent = data.time ? `at ${data.time}` : "";
+    }
+
+    // Show per-subject breakdown if multiple records
+    if (data.records && data.records.length > 1 && recordsDiv) {
+      recordsDiv.style.display = "block";
+      const rows = data.records.map(r => {
+        let badgeClass = "bg-secondary";
+        let icon = "⬜";
+        if (r.status === "Confirmed" || r.status === "Present") { badgeClass = "bg-success"; icon = "✅"; }
+        else if (r.status === "Pending") { badgeClass = "bg-warning text-dark"; icon = "⏳"; }
+        else if (r.status === "Absent") { badgeClass = "bg-danger"; icon = "❌"; }
+        return `<div class="d-flex align-items-center justify-content-between p-2 mb-1 rounded-3 bg-white border border-light">
+          <div class="d-flex align-items-center gap-2">
+            <span>${icon}</span>
+            <span class="fw-bold small">${r.subject || "General"}</span>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span class="badge ${badgeClass} rounded-pill small">${r.status}</span>
+            <span class="small text-muted">${r.time || ""}</span>
+          </div>
+        </div>`;
+      }).join("");
+      recordsDiv.innerHTML = `<div class="small fw-bold text-muted mb-2">Subject-wise Breakdown</div>${rows}`;
+    } else if (recordsDiv) {
+      recordsDiv.style.display = "none";
+    }
+  } catch (err) {
+    console.error("loadTodayStatus error:", err);
+  }
+}
+
 
 let dailyChartInstance = null;
 let weeklyChartInstance = null;
@@ -522,40 +701,87 @@ async function trainModel() {
 }
 
 async function loadAttendanceSession() {
-  const res = await fetch("/api/attendance/session");
-  const data = await res.json();
-  const session = data.session || {};
+  try {
+    const res = await fetch("/api/attendance/session");
+    const data = await res.json();
+    const session = data.session || {};
 
-  const teacherInfo = document.getElementById("session-info");
-  renderKeyValueTable(teacherInfo, session);
-
-  const status = document.getElementById("session-status");
-  const markBtn = document.getElementById("mark-btn");
-  if (status) {
-    if (session.active) {
-      status.textContent = `Attendance open for subject: ${session.subject}`;
-    } else {
-      status.textContent = "Attendance closed. Wait for teacher permission.";
+    const teacherInfo = document.getElementById("session-info");
+    if (teacherInfo) {
+      if (session.active) {
+        teacherInfo.innerHTML = `<div class="small text-muted">Subject: <strong>${session.subject}</strong> | Opened by: <strong>${session.opened_by}</strong> | At: ${session.opened_at}</div>`;
+      } else {
+        teacherInfo.innerHTML = ``;
+      }
     }
+
+    const status = document.getElementById("session-status");
+    const markBtn = document.getElementById("mark-btn");
+    if (status) {
+      if (session.active) {
+        status.innerHTML = `<span style="color:#198754;">● Active</span> — <strong>${session.subject}</strong>`;
+      } else {
+        status.innerHTML = `<span style="color:#dc3545;">● Closed</span> — Students cannot mark attendance`;
+      }
+    }
+    if (markBtn) markBtn.disabled = !session.active;
+  } catch (err) {
+    console.error("loadAttendanceSession error:", err);
   }
-  if (markBtn) markBtn.disabled = !session.active;
 }
 
 async function startAttendanceSession() {
-  const subject = document.getElementById("session-subject")?.value || "";
+  const subjectEl = document.getElementById("session-subject");
+  const subject = subjectEl?.value?.trim() || "";
   const msg = document.getElementById("session-msg");
+
+  if (!subject) {
+    if (msg) {
+      msg.textContent = "⚠️ Please enter a subject name first!";
+      msg.style.color = "#dc3545";
+    }
+    if (subjectEl) {
+      subjectEl.focus();
+      subjectEl.style.borderColor = "#dc3545";
+      setTimeout(() => { subjectEl.style.borderColor = ""; }, 2000);
+    }
+    return;
+  }
+
   const form = new FormData();
   form.append("subject", subject);
-  const data = await postForm("/api/attendance/session/start", form);
-  if (msg) msg.textContent = data.message || "Done";
-  await loadAttendanceSession();
+  try {
+    const data = await postForm("/api/attendance/session/start", form);
+    if (msg) {
+      msg.textContent = data.message || "Session started.";
+      msg.style.color = data.ok ? "#198754" : "#dc3545";
+    }
+    await loadAttendanceSession();
+  } catch (err) {
+    if (msg) {
+      msg.textContent = "❌ Failed to start session. Check server connection.";
+      msg.style.color = "#dc3545";
+    }
+    console.error("startAttendanceSession error:", err);
+  }
 }
 
 async function stopAttendanceSession() {
   const msg = document.getElementById("session-msg");
-  const data = await postForm("/api/attendance/session/stop", new FormData());
-  if (msg) msg.textContent = data.message || "Done";
-  await loadAttendanceSession();
+  try {
+    const data = await postForm("/api/attendance/session/stop", new FormData());
+    if (msg) {
+      msg.textContent = data.message || "Session stopped.";
+      msg.style.color = data.ok ? "#198754" : "#dc3545";
+    }
+    await loadAttendanceSession();
+  } catch (err) {
+    if (msg) {
+      msg.textContent = "❌ Failed to stop session. Check server connection.";
+      msg.style.color = "#dc3545";
+    }
+    console.error("stopAttendanceSession error:", err);
+  }
 }
 
 window.loadStudents = loadStudents;
@@ -574,6 +800,7 @@ window.startAttendanceSession = startAttendanceSession;
 window.stopAttendanceSession = stopAttendanceSession;
 window.loadAttendanceSession = loadAttendanceSession;
 window.uploadProfilePhoto = uploadProfilePhoto;
+window.loadTodayStatus = loadTodayStatus;
 
 // Safe Initialization
 document.addEventListener("DOMContentLoaded", () => {
@@ -596,6 +823,9 @@ document.addEventListener("DOMContentLoaded", () => {
   if (isStudentPage) {
     // 1. Load attendance session first (enables/disables mark button)
     safeInit("Attendance Session", loadAttendanceSession);
+
+    // 1.5. Load today's attendance status
+    safeInit("Today Status", loadTodayStatus);
     
     // 2. Load profile photo
     safeInit("Student Profile", async () => {
@@ -638,10 +868,13 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // Admin/Teacher Dashboard init
-  const isAdminPage = !!document.getElementById("students-list");
+  const isAdminPage = !!document.getElementById("students-list") || !!document.getElementById("admin-page-marker") || !!document.getElementById("session-subject");
   if (isAdminPage) {
-    safeInit("Student List", loadStudents);
+    if (document.getElementById("students-list")) {
+      safeInit("Student List", loadStudents);
+    }
     safeInit("Today Summary", loadTodaySummary);
     safeInit("Attendance Session", loadAttendanceSession);
+    safeInit("Today Student Status", loadTodayStudentStatus);
   }
 });

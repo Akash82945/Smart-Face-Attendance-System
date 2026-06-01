@@ -6,6 +6,7 @@ uvicorn
 jinja2
 python-multipart
 itsdangerous
+httpx
 pandas
 numpy
 opencv-contrib-python

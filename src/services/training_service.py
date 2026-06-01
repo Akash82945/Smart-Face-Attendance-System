@@ -1,8 +1,4 @@
-"""Embedding "training" services.
-
-For deep recognition we don't train a classifier; we build a gallery of FaceNet embeddings
-from each student's captured samples and store it in SQLite.
-"""
+"""Build FaceNet embedding gallery from dataset face samples."""
 
 from __future__ import annotations
 
@@ -12,9 +8,11 @@ from typing import Dict, List, Tuple
 import cv2
 import numpy as np
 
-from config import DATASET_DIR, EMBEDDINGS_DB_PATH
+from config import DATASET_DIR, EMBEDDINGS_DB_PATH, EMBEDDINGS_DIR
 from src.services.embedding_db import init_db, insert_sample_embedding, upsert_student_embedding
-from src.services.facenet_mtcnn_service import embed_largest_face_bgr
+from src.services.embedding_service import get_embedding_store, invalidate_embedding_cache
+from src.services.facenet_service import FaceNetEncoder, l2_normalize
+from src.services.recognition_service import invalidate_gallery_cache
 
 
 def _safe_parse_roll(folder_name: str) -> Tuple[str, str]:
@@ -23,31 +21,31 @@ def _safe_parse_roll(folder_name: str) -> Tuple[str, str]:
     roll, name = folder_name.split("_", 1)
     roll = str(roll).strip()
     name = str(name).strip() or roll
-    if not roll:
-        return "", ""
-    return roll, name
+    return (roll, name) if roll else ("", "")
 
 
-def train_model():
-    """Build embedding gallery DB from `data/Dataset/<roll>_<name>/*.jpg`."""
+def train_model() -> Dict[str, int]:
+    """Generate embeddings for every student image and persist to ``data/embeddings/``."""
+    stats = {"students": 0, "total_samples": 0, "used_samples": 0}
 
     if not os.path.exists(DATASET_DIR):
         print("Dataset folder missing.")
-        return
+        return stats
+
+    store = get_embedding_store()
+    migrated = store.migrate_from_sqlite(EMBEDDINGS_DB_PATH)
+    if migrated:
+        print(f"Migrated {migrated} legacy SQLite embeddings to {EMBEDDINGS_DIR}.")
 
     init_db(EMBEDDINGS_DB_PATH)
-
-    # Collect embeddings per student, then store centroid (mean) for fast matching.
+    encoder = FaceNetEncoder.shared()
     per_student: Dict[str, List[np.ndarray]] = {}
     per_student_name: Dict[str, str] = {}
 
     folders = [f for f in os.listdir(DATASET_DIR) if os.path.isdir(os.path.join(DATASET_DIR, f))]
     if not folders:
         print("No student folders found in dataset.")
-        return
-
-    total_samples = 0
-    used_samples = 0
+        return stats
 
     for folder in folders:
         roll, name = _safe_parse_roll(folder)
@@ -60,29 +58,36 @@ def train_model():
             if not img_file.lower().endswith((".jpg", ".jpeg", ".png")):
                 continue
             img_path = os.path.join(folder_path, img_file)
-            total_samples += 1
+            stats["total_samples"] += 1
             frame = cv2.imread(img_path, cv2.IMREAD_COLOR)
             if frame is None:
                 continue
 
-            detected = embed_largest_face_bgr(frame)
-            if detected is None:
+            embedded = encoder.embed_largest_face(frame)
+            if embedded is None:
                 continue
 
-            used_samples += 1
-            per_student.setdefault(roll, []).append(detected.embedding)
-            insert_sample_embedding(roll, name, detected.embedding, source_path=img_path, db_path=EMBEDDINGS_DB_PATH)
+            stats["used_samples"] += 1
+            per_student.setdefault(roll, []).append(embedded.embedding)
+            store.save_sample(roll, name, embedded.embedding, source_path=img_path)
+            insert_sample_embedding(roll, name, embedded.embedding, source_path=img_path, db_path=EMBEDDINGS_DB_PATH)
 
     if not per_student:
         print("No usable face samples found. Re-capture samples with clear face and lighting.")
-        return
+        return stats
 
     for roll, embs in per_student.items():
         name = per_student_name.get(roll, roll)
         mat = np.vstack([e.reshape(1, -1) for e in embs]).astype(np.float32, copy=False)
-        centroid = mat.mean(axis=0).astype(np.float32, copy=False)
-        # Normalize so cosine similarity is stable
-        centroid = centroid / (np.linalg.norm(centroid) + 1e-12)
+        centroid = l2_normalize(mat.mean(axis=0))
+        store.save_student(roll, name, centroid)
         upsert_student_embedding(roll, name, centroid, db_path=EMBEDDINGS_DB_PATH)
+        stats["students"] += 1
 
-    print(f"Embedding gallery built: {len(per_student)} students, {used_samples}/{total_samples} samples used.")
+    invalidate_embedding_cache()
+    invalidate_gallery_cache()
+    print(
+        f"Embedding gallery built: {stats['students']} students, "
+        f"{stats['used_samples']}/{stats['total_samples']} samples → {EMBEDDINGS_DIR}"
+    )
+    return stats

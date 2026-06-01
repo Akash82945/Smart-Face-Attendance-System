@@ -108,7 +108,8 @@ Notes:
 
 - Camera access requires browser permission.
 - If camera does not open on network IP with HTTP, use HTTPS mode (option `3`) or localhost.
-- Trained model file path: `data/Trained_Model/LBPH_Model.yml`
+- Face embeddings (JSON gallery): `data/embeddings/<student_id>.json`
+- Legacy SQLite mirror: `data/Trained_Model/embeddings.sqlite3`
 
 ## Useful Scripts
 
@@ -185,14 +186,23 @@ Use one of these:
 
 ### Face not detected or not recognized (Mark Attendance)
 
-Recognition needs a trained model and a clear face in the frame.
+Recognition uses **MTCNN + FaceNet** (deep learning embeddings), not classical LBPH.
 
-1. **Data collection**: Student must capture enough samples (see app requirement, e.g. 40).
-2. **Train model**: Teacher runs **Train Model** after samples exist. Check that `data/Trained_Model/LBPH_Model.yml` exists.
-3. **Dependencies**: Use `opencv-contrib-python` (includes `cv2.face`). Reinstall from `requirements.txt` if needed.
+1. **Data collection**: Student must capture enough samples (default: 40).
+2. **Build embeddings**: Teacher runs **Sync Database / Train Model** or `POST /api/generate-embedding`. Check `data/embeddings/` for JSON files.
+3. **Dependencies**: `facenet-pytorch`, `torch`, `torchvision`, `opencv-contrib-python` (see `requirements.txt`).
 4. **Same person**: The face on camera must match the logged-in student account.
-5. **Lighting / position**: Face the camera, avoid backlight, move closer if the preview is small.
-6. **Still failing**: Recollect samples with varied angles/lighting, train again. You can tune `CONFIDENCE_THRESHOLD` in `config.py` (higher = accept slightly weaker matches; default is tuned for LBPH distance).
+5. **Lighting / position**: Face the camera, avoid backlight, only one face in frame.
+6. **Still failing**: Recollect samples, rebuild embeddings. Tune `COSINE_SIMILARITY_THRESHOLD` in `config.py` (default `0.7`; higher = stricter).
+
+### Face API (FastAPI)
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/register-face` | POST | Save aligned face sample to dataset |
+| `/api/generate-embedding` | POST | Build gallery from dataset |
+| `/api/recognize-face` | POST | Recognize face from image |
+| `/api/mark-attendance` | POST | Recognize + write pending attendance |
 
 ## Project Structure
 
