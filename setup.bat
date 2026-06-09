@@ -1,5 +1,5 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-call scripts\setup.bat
+call scripts\bootstrap_environment.bat
 endlocal

@@ -1,187 +1,174 @@
 {% extends "base_student.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block topbar_title %}Welcome, {{ user.name if user else 'Student' }}{% endblock %}
 
 {% block content %}
-<div class="container-fluid py-4">
-  <!-- College Header -->
-  <div class="d-flex justify-content-between align-items-center mb-4 animate-in">
-    <div>
-      <h2 class="fw-black text-dark mb-1" style="font-size: 1.5rem;">Welcome, {{ user.name if user else 'Student' }} 👋
-      </h2>
-      <p class="small text-muted mb-0 fw-bold">Khalsa College of Engineering & Technology · Face Attendance System</p>
+<section class="premium-section" id="dashboard-section" data-section-id="dashboard">
+  <div class="premium-stat-grid mb-4">
+    <div class="premium-stat">
+      <div class="label">Days Present</div>
+      <div class="value animate-count" data-count-to="{{ stats.total_present }}">0</div>
     </div>
-    <div class="text-end">
-      <div class="small fw-bold text-primary">{{ user.username if user else '' }}</div>
-      <div class="small text-muted">Byte Force Team</div>
+    <div class="premium-stat">
+      <div class="label">Days Absent</div>
+      <div class="value animate-count" data-count-to="{{ stats.total_absent }}">0</div>
+    </div>
+    <div class="premium-stat">
+      <div class="label">Attendance %</div>
+      {% set total_days = stats.total_present + stats.total_absent %}
+      {% set pct = ((stats.total_present / total_days * 100)|round) if total_days > 0 else 0 %}
+      <div class="value">{{ pct }}%</div>
+    </div>
+    <div class="premium-stat">
+      <div class="label">AI Samples</div>
+      <div class="value">{{ stats.sample_count }}/{{ stats.required_samples }}</div>
     </div>
   </div>
+</section>
 
-  <div class="row g-4 mb-4 animate-in">
-    <!-- Present -->
-    <div class="col-md-4">
-      <div class="card premium-glass-card p-4 border-0 shadow-lg text-center h-100"
-        style="background: linear-gradient(135deg, rgba(99,102,241,0.1) 0%, rgba(255,255,255,0.7) 100%);">
-        <div class="display-6 fw-black text-primary mb-1">{{ stats.total_present }}</div>
-        <div class="small fw-black text-primary text-uppercase">Days Present</div>
-      </div>
+<section class="premium-card premium-section" id="today-status-section" data-section-id="dashboard">
+  <h2 class="premium-card-title">📋 Live Attendance Status</h2>
+  <div class="d-flex align-items-center gap-3 p-3 rounded-4" id="today-status-box" style="border:1px solid var(--p-border);background:var(--p-surface-2);">
+    <div id="today-status-icon" style="font-size:2.5rem;">⏳</div>
+    <div class="flex-grow-1">
+      <div id="today-status-label" class="fw-bold fs-5">Loading…</div>
+      <div id="today-status-detail" class="small text-muted"></div>
     </div>
-    <!-- Absent -->
-    <div class="col-md-4">
-      <div class="card premium-glass-card p-4 border-0 shadow-lg text-center h-100"
-        style="background: linear-gradient(135deg, rgba(239,68,68,0.1) 0%, rgba(255,255,255,0.7) 100%);">
-        <div class="display-6 fw-black text-danger mb-1">{{ stats.total_absent }}</div>
-        <div class="small fw-black text-danger text-uppercase">Days Absent</div>
-      </div>
-    </div>
-    <!-- Profile Photo -->
-    <div class="col-md-4">
-      <div class="card premium-glass-card p-3 border-0 shadow-lg h-100">
-        <div class="d-flex align-items-center gap-3">
-          <img id="profile-photo" src="/static/placeholder.svg" alt="Profile photo"
-            class="rounded-circle shadow-sm border border-3 border-white"
-            style="width: 70px; height: 70px; object-fit: cover;" />
-          <div class="flex-grow-1">
-            <div class="fw-black text-dark">{{ user.name if user else 'Student' }}</div>
-            <div class="small text-muted mb-1">ID: {{ user.username if user else '' }}</div>
-            <input type="file" id="profile-photo-input" class="form-control form-control-sm" accept="image/*"
-              style="font-size: 0.7rem;" />
-            <button class="btn btn-primary btn-sm w-100 mt-1 fw-bold rounded-pill" style="font-size: 0.7rem;"
-              onclick="uploadProfilePhoto()">📷 Update Photo</button>
-            <p id="profile-msg" class="mb-0 mt-1 small fw-bold text-success" style="font-size: 0.65rem;"></p>
-          </div>
-        </div>
-      </div>
-    </div>
+    <div class="text-end small text-muted" id="today-status-time-text"></div>
   </div>
+  <div id="today-status-records" class="mt-3" style="display:none;"></div>
+  <div class="mt-3 d-flex align-items-center gap-2">
+    <span class="premium-badge" id="ai-status-badge">🧠 AI: Checking…</span>
+  </div>
+</section>
 
-  <!-- Today's Attendance Status Card -->
-  <div id="today-status-section" class="card premium-glass-card p-4 border-0 shadow-lg animate-in stagger-1 mb-4">
-    <div class="d-flex align-items-center gap-3 mb-3">
-      <span class="section-icon shadow-sm"
-        style="width: 40px; height: 40px; font-size: 1rem; background: #6366f1; color: white;">📋</span>
-      <h3 class="h5 fw-black mb-0 text-dark">Today's Attendance Status</h3>
-    </div>
-    <div id="today-status-container">
-      <div class="d-flex align-items-center gap-3 p-3 rounded-4" id="today-status-box"
-        style="background: linear-gradient(135deg, rgba(239,68,68,0.08) 0%, rgba(239,68,68,0.02) 100%); border: 2px solid rgba(239,68,68,0.15);">
-        <div id="today-status-icon" style="font-size: 2.2rem;">❌</div>
-        <div class="flex-grow-1">
-          <div id="today-status-label" class="fw-black text-danger" style="font-size: 1.1rem;">Not Marked</div>
-          <div id="today-status-detail" class="small text-muted fw-bold">Attendance has not been marked yet today</div>
-        </div>
-        <div id="today-status-time" class="text-end">
-          <div class="small text-muted fw-bold" id="today-status-time-text"></div>
+<section class="premium-card premium-section" id="overview-section" data-section-id="mark">
+  <h2 class="premium-card-title">📸 Mark Attendance</h2>
+  <p class="small text-muted mb-3">Camera opens when your teacher starts a session. Use the AI scanner for face verification.</p>
+  <div class="row g-4 align-items-center">
+    <div class="col-lg-5">
+      <div id="inline-video-host" class="camera-shell">
+        <div class="d-flex align-items-center justify-content-center h-100 text-muted small p-4 text-center" id="camera-placeholder">
+          Session inactive — scanner opens automatically when class starts
         </div>
       </div>
-      <!-- Per-subject records (if multiple) -->
-      <div id="today-status-records" class="mt-3" style="display:none;"></div>
+    </div>
+    <div class="col-lg-7">
+      <div id="session-status" class="premium-badge mb-3">Checking session…</div>
+      <button type="button" class="premium-btn premium-btn-primary w-100 py-3 mb-2" id="open-scanner-btn" disabled onclick="openStudentScanner()">
+        Open AI Scanner
+      </button>
+      <p class="small text-muted mb-0">FaceNet + MTCNN · Cosine match ≥ 0.7</p>
+      <div id="mark-result-box" class="mt-3 p-3 rounded-4 text-center" style="display:none;border:1px solid var(--p-border);">
+        <div id="mark-result-icon" style="font-size:2.5rem;">✅</div>
+        <div id="mark-result-text" class="fw-bold mt-1"></div>
+        <div id="mark-result-detail" class="small text-muted mt-1"></div>
+      </div>
+      <p id="mark-msg" class="small text-center mt-2 mb-0"></p>
     </div>
   </div>
+</section>
 
-  <!-- 2. Attendance Marking -->
-  <div id="overview-section" class="card premium-glass-card p-4 border-0 shadow-lg animate-in stagger-2 mb-4">
-    <div class="d-flex align-items-center gap-3 mb-3">
-      <span class="section-icon bg-primary text-white shadow-sm">📸</span>
-      <h3 class="h5 fw-black mb-0 text-dark">Mark Attendance</h3>
+<section class="premium-card premium-section" id="analytics-section" data-section-id="analytics">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="premium-card-title mb-0">📈 Performance & Subjects</h2>
+    <button type="button" class="premium-btn premium-btn-ghost" onclick="loadStudentSummary()">Refresh</button>
+  </div>
+  <div class="row g-3">
+    <div class="col-md-6">
+      <div class="chart-box"><canvas id="dailyChart"></canvas></div>
+      <div id="daily-summary" class="small text-center text-muted mt-2"></div>
     </div>
-    <div class="row align-items-center">
-      <div class="col-lg-5">
-        <div class="position-relative rounded-4 overflow-hidden shadow-sm bg-black"
-          style="aspect-ratio: 4/3; max-width: 400px; margin: 0 auto;">
-          <video id="video" class="w-100 h-100 object-fit-cover" autoplay playsinline muted></video>
-          <canvas id="canvas" class="d-none"></canvas>
-        </div>
-      </div>
-      <div class="col-lg-7">
-        <div class="d-grid gap-2 mt-3 mt-lg-0">
-          <button id="mark-btn" class="btn btn-primary btn-lg py-3 fw-black rounded-pill shadow-lg animate-pulse"
-            onclick="markAttendance()" disabled>Mark Now</button>
-          <button class="btn btn-outline-dark py-2 fw-bold rounded-pill" onclick="startCamera()">Start Camera</button>
-        </div>
-        <div id="session-status" class="alert alert-info mt-3 small fw-bold border-0 rounded-4"></div>
-        <!-- Mark result feedback -->
-        <div id="mark-result-box" class="mt-3 p-3 rounded-4 text-center" style="display:none;">
-          <div id="mark-result-icon" style="font-size: 2.5rem;"></div>
-          <div id="mark-result-text" class="fw-black mt-1" style="font-size: 1rem;"></div>
-          <div id="mark-result-detail" class="small text-muted fw-bold mt-1"></div>
-        </div>
-        <p id="mark-msg" class="mt-2 text-center small fw-bold text-primary"></p>
-      </div>
+    <div class="col-md-6">
+      <div class="chart-box"><canvas id="weeklyChart"></canvas></div>
+      <div id="weekly-summary" class="small text-center text-muted mt-2"></div>
     </div>
   </div>
+</section>
 
-  <!-- 3. Analytics (Compact) -->
-  <div id="analytics-section" class="card premium-glass-card p-4 border-0 shadow-lg animate-in stagger-2 mb-4">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-      <div class="d-flex align-items-center gap-3">
-        <span class="section-icon bg-success text-white shadow-sm">📈</span>
-        <h3 class="h5 fw-black mb-0 text-dark">Attendance Analytics</h3>
-      </div>
-      <button class="btn btn-primary btn-sm px-3 rounded-pill fw-bold" onclick="loadStudentSummary()">🔄
-        Refresh</button>
-    </div>
-    <div class="row g-3">
-      <div class="col-md-6">
-        <div class="p-2 rounded-4 bg-white border border-light">
-          <div style="height: 180px;">
-            <canvas id="dailyChart"></canvas>
-          </div>
-          <div id="daily-summary" class="mt-1 small text-center fw-bold opacity-50"></div>
-        </div>
-      </div>
-      <div class="col-md-6">
-        <div class="p-2 rounded-4 bg-white border border-light">
-          <div style="height: 180px;">
-            <canvas id="weeklyChart"></canvas>
-          </div>
-          <div id="weekly-summary" class="mt-1 small text-center fw-bold opacity-50"></div>
-        </div>
-      </div>
-    </div>
+<section class="premium-card premium-section" id="history-section" data-section-id="history">
+  <h2 class="premium-card-title">📅 Attendance History</h2>
+  <div class="row g-3">
+    <div class="col-md-6"><div id="daily-subject"></div></div>
+    <div class="col-md-6"><div id="weekly-subject"></div></div>
   </div>
+</section>
 
-  <!-- 4. History -->
-  <div id="history-section" class="card premium-glass-card p-4 border-0 shadow-lg animate-in stagger-3 mb-4">
-    <div class="d-flex align-items-center gap-3 mb-3">
-      <span class="section-icon bg-info text-white shadow-sm">📅</span>
-      <h3 class="h5 fw-black mb-0 text-dark">Detailed History</h3>
+<section class="premium-card premium-section" id="profile-section" data-section-id="profile">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h2 class="premium-card-title mb-0">🧠 AI Face Enrollment</h2>
+    <a href="/student/profile" class="premium-btn premium-btn-primary">View full profile →</a>
+  </div>
+  <p class="small text-muted mb-3">Open Profile from the sidebar for photo, branch, roll number and college details.</p>
+  {% if not stats.ready_for_training %}
+  <div class="mb-3">
+    {% set progress = (stats.sample_count / stats.required_samples * 100)|round if stats.required_samples and stats.required_samples > 0 else 0 %}
+    <div class="d-flex justify-content-between small mb-1">
+      <span>Face samples</span>
+      <span>{{ stats.sample_count }}/{{ stats.required_samples }}</span>
     </div>
-    <div class="row g-3">
-      <div class="col-md-6">
-        <div id="daily-subject"></div>
-      </div>
-      <div class="col-md-6">
-        <div id="weekly-subject"></div>
-      </div>
+    <div class="progress rounded-pill" style="height:10px;background:var(--p-surface-2);">
+      <div class="progress-bar" style="width:{{ progress }}%;background:var(--p-gradient);"></div>
     </div>
   </div>
-
-  <!-- 5. AI Setup -->
-  <div id="profile-section" data-collection-card="true" class="card premium-glass-card p-4 border-0 shadow-lg animate-in stagger-4 mb-4">
-    <div class="d-flex align-items-center gap-3 mb-3">
-      <span class="section-icon bg-warning text-white shadow-sm">🧠</span>
-      <h3 class="h5 fw-black mb-0 text-dark">AI Face Samples</h3>
-    </div>
-    {% if not stats.ready_for_training %}
-    <div class="progress rounded-pill mb-3" style="height: 8px;">
-      {% set progress = (stats.sample_count / stats.required_samples * 100)|round if stats.required_samples and
-      stats.required_samples > 0 else 0 %}
-      <div class="progress-bar bg-primary" style="width: {{ progress }}%"></div>
-    </div>
-    <div class="small text-muted mb-3">{{ stats.sample_count }}/{{ stats.required_samples }} samples collected</div>
-    <div class="d-flex gap-2">
-      <button class="btn btn-outline-primary btn-sm flex-grow-1" onclick="captureSample()">Capture Single</button>
-      <button class="btn btn-success btn-sm flex-grow-1" onclick="captureSampleFast()">⚡ Fast Capture</button>
-    </div>
-    {% else %}
-    <div class="alert alert-success border-0 rounded-4 py-3 text-center mb-0">
-      ✅ AI Face Data Complete ({{ stats.sample_count }} samples)
-    </div>
-    {% endif %}
-    <p id="sample-msg" class="small mt-2 text-center fw-bold"></p>
+  <div class="d-flex gap-2 flex-wrap">
+    <button type="button" class="premium-btn premium-btn-ghost flex-grow-1" onclick="captureSample()">Capture Sample</button>
+    <button type="button" class="premium-btn premium-btn-primary flex-grow-1" onclick="captureSampleFast()">⚡ Fast Capture</button>
   </div>
-</div>
+  {% else %}
+  <div class="premium-badge premium-badge-live">✅ AI enrollment complete ({{ stats.sample_count }} samples)</div>
+  {% endif %}
+  <p id="sample-msg" class="small text-center fw-bold mt-3 mb-0"></p>
+</section>
 {% endblock %}
 
 {% block extra_js %}
 <script src="/static/app.js"></script>
+<script>
+  function openStudentScanner() {
+  if (window.PremiumUI?.openCameraModal) {
+      PremiumUI.openCameraModal();
+    } else {
+      document.getElementById('camera-modal')?.classList.add('open');
+      startCamera();
+    }
+  }
+
+  async function syncSessionUi() {
+    try {
+      const res = await fetch('/api/attendance/session');
+      const data = await res.json();
+      const active = data.session?.active;
+      const btn = document.getElementById('open-scanner-btn');
+      const badge = document.getElementById('ai-status-badge');
+      if (btn) btn.disabled = !active;
+      if (badge) {
+        badge.textContent = active ? '🟢 Session active — scan now' : '🔴 Waiting for teacher session';
+        badge.className = active ? 'premium-badge premium-badge-live' : 'premium-badge';
+      }
+      if (active && typeof PremiumUI !== 'undefined') {
+        /* optional auto-open: PremiumUI.openCameraModal(); */
+      }
+    } catch (_) {}
+  }
+
+  const _origMark = window.markAttendance;
+  window.markAttendance = async function () {
+    PremiumUI?.setScanning?.(true, null);
+    const r = await _origMark();
+    PremiumUI?.setScanning?.(false);
+    return r;
+  };
+
+  document.addEventListener('DOMContentLoaded', () => {
+    syncSessionUi();
+    setInterval(syncSessionUi, 15000);
+    fetch('/api/student/profile').then((r) => r.json()).then((d) => {
+      if (d.ok && d.profile?.photo_url) {
+        const thumb = document.getElementById('sidebar-profile-thumb');
+        if (thumb) thumb.src = d.profile.photo_url;
+      }
+    });
+  });
+</script>
 {% endblock %}

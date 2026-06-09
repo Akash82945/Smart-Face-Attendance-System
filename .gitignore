@@ -18,13 +18,22 @@ Thumbs.db
 *.log
 .certs/
 .env
+__pycache__/
+.pytest_cache/
 
-# Local data artifacts (keep structure, ignore generated content)
+# Legacy models (removed)
+**/LBPH_Model.yml
+**/*.lbph
+
+# Local data artifacts (never commit student PII or biometrics)
+data/users.json
+data/User_Backup/
 data/Dataset/
 data/Trained_Model/
-data/Attendance/*.xlsx
-data/Attendance/*.csv
-data/Profile_Photos/*.jpg
+data/Attendance/
+data/Profile_Photos/
+data/embeddings/*
+!data/embeddings/.gitkeep
 
 # Certificates
 cert.pem

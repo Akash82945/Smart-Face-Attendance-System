@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import cv2
 import numpy as np
 
-from config import COSINE_SIMILARITY_THRESHOLD, EMBEDDINGS_DB_PATH
+from config import ANTISPOOF_MIN_SCORE, COSINE_SIMILARITY_THRESHOLD, EMBEDDINGS_DB_PATH, ENFORCE_ANTISPOOF, ENFORCE_LIVENESS
 from src.services.attendance_service import mark_attendance
 from src.services.embedding_service import EmbeddingGallery, get_embedding_store, invalidate_embedding_cache
 from src.services.facenet_service import FaceNetEncoder, batch_cosine_similarity
@@ -160,13 +160,50 @@ _SERVICE: Optional[FaceRecognitionService] = None
 def get_recognition_service() -> FaceRecognitionService:
     global _SERVICE
     if _SERVICE is None:
-        _SERVICE = FaceRecognitionService()
+        _SERVICE = FaceRecognitionService(
+            security=SecurityPipeline(
+                enforce_liveness=ENFORCE_LIVENESS,
+                enforce_antispoof=ENFORCE_ANTISPOOF,
+                antispoof_min_score=ANTISPOOF_MIN_SCORE,
+            )
+        )
     return _SERVICE
 
 
-def recognize_from_image_bytes(image_bytes: bytes, expected_roll=None) -> Dict[str, Any]:
+def _decode_bgr(image_bytes: bytes) -> Optional[np.ndarray]:
+    if not image_bytes:
+        return None
+    np_arr = np.frombuffer(image_bytes, dtype=np.uint8)
+    return cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
+
+
+def recognize_from_image_bytes(
+    image_bytes: bytes,
+    expected_roll=None,
+    extra_image_bytes: Optional[List[bytes]] = None,
+) -> Dict[str, Any]:
     """Backward-compatible API used by the web app."""
-    result = get_recognition_service().recognize_bytes(image_bytes, expected_roll=expected_roll)
+    service = get_recognition_service()
+    frames: List[np.ndarray] = []
+    for payload in [image_bytes, *(extra_image_bytes or [])]:
+        if not payload:
+            continue
+        frame = _decode_bgr(payload)
+        if frame is not None:
+            frames.append(frame)
+
+    if not frames:
+        return RecognitionResult(ok=False, message="Invalid image data.").to_dict()
+
+    liv = service.security.validate_liveness_sequence(frames)
+    if not liv.passed:
+        return RecognitionResult(
+            ok=False,
+            message=liv.reason,
+            metadata=service.security.as_metadata(liv),
+        ).to_dict()
+
+    result = service.recognize_bgr(frames[-1], expected_roll=expected_roll)
     return result.to_dict()
 
 

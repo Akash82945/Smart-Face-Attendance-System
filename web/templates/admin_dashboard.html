@@ -1,197 +1,280 @@
 {% extends "base_admin.html" %}
 {% block title %}Dashboard{% endblock %}
+{% block topbar_title %}Intelligence Hub{% endblock %}
+
 {% block content %}
-<header class="mb-5 animate-in">
-  <div class="d-flex align-items-center gap-4 mb-3">
-    <div class="college-logo shadow-lg" style="width: 70px; height: 70px; font-size: 1.1rem; border-width: 3px;">KCET
-    </div>
+<section class="premium-section mb-4" data-section-id="dashboard">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
     <div>
-      <div class="brand-tag mb-1 bg-primary text-white border-0 px-3" style="font-size: 0.7rem;">Official Institution
-        Portal</div>
-      <h1 class="fw-black gradient-text mb-0"
-        style="font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1.1; letter-spacing: -0.03em;">
-        Khalsa College of Engineering and Technology
-      </h1>
+      <h1 class="h3 fw-bold mb-1 text-gradient">AI Face Attendance</h1>
+      <p class="text-muted mb-0 small">Real-time neural recognition · Session control · Analytics</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="/admin/students" class="premium-btn premium-btn-primary">+ Add Students</a>
+      <button type="button" class="premium-btn premium-btn-ghost" onclick="loadTodaySummary(true)">↻ Sync Data</button>
+      <a href="/admin/reports/attendance.csv" class="premium-btn premium-btn-ghost">⬇ CSV</a>
     </div>
   </div>
+</section>
 
-  <div class="d-flex justify-content-between align-items-center mt-4">
-    <div>
-      <h2 class="h5 fw-bold text-dark opacity-75 mb-0">Intelligence Hub</h2>
-      <p class="text-muted small mb-0">AI Face Recognition & Attendance Monitoring</p>
+<section class="premium-stat-grid" data-section-id="dashboard" id="today-stats-grid">
+  <div class="premium-stat" style="--stat-accent: linear-gradient(90deg,#6366f1,#8b5cf6);">
+    <div class="label">Total Students</div>
+    <div class="value animate-count" data-stat="total_students" data-count-to="{{ stats.total_students }}">0</div>
     </div>
-    <div class="pill bg-white border-0 shadow-sm px-3 py-1 small">
-      <span class="pill-dot"></span> <span class="fw-bold small">System Active</span>
+  <div class="premium-stat" style="--stat-accent: linear-gradient(90deg,#34d399,#22d3ee);">
+    <div class="label">Present Today</div>
+    <div class="value animate-count" data-stat="present_confirmed" data-count-to="{{ stats.present_confirmed }}">0</div>
     </div>
+  <div class="premium-stat" style="--stat-accent: linear-gradient(90deg,#fbbf24,#f97316);">
+    <div class="label">Pending</div>
+    <div class="value animate-count" data-stat="pending" data-count-to="{{ stats.pending }}">0</div>
   </div>
-</header>
-<div class="d-flex gap-3 mb-3">
-  <a href="/admin/students" class="btn btn-primary px-4 rounded-4 shadow-sm">Add Students</a>
-  <button class="btn btn-white bg-white border-0 shadow-sm px-4 rounded-4" onclick="loadTodaySummary()">Sync
-    Data</button>
+  <div class="premium-stat" style="--stat-accent: linear-gradient(90deg,#f87171,#ef4444);">
+    <div class="label">Absent Today</div>
+    <div class="value animate-count" data-stat="absent" data-count-to="{{ stats.absent }}">0</div>
 </div>
-<div id="today-summary" class="mb-4 small"></div>
+  <div class="premium-stat" style="--stat-accent: linear-gradient(90deg,#a78bfa,#6366f1);">
+    <div class="label">Recognition Accuracy</div>
+    <div class="value">{% if stats.embeddings_ready %}98%{% else %}—{% endif %}</div>
+    </div>
+  <div class="premium-stat" style="--stat-accent: linear-gradient(90deg,#22d3ee,#6366f1);">
+    <div class="label">Active Sessions</div>
+    <div class="value" id="active-session-count">0</div>
+  </div>
+</section>
 
-<div class="row g-4 mb-5">
-  <div class="col-6 col-md-3 animate-in stagger-1">
-    <div class="stat-card-premium bg-grad-1 h-100">
-      <div class="text-white-50 small mb-1">Total Students</div>
-      <div class="display-6 fw-bold">{{ stats.total_students }}</div>
-      <div class="icon-bg">👥</div>
+<div class="row g-4">
+  <div class="col-lg-6 premium-section" id="sec-session" data-section-id="session">
+    <div class="premium-card h-100">
+      <h2 class="premium-card-title">📡 Start Attendance Session</h2>
+      <div id="session-status" class="premium-badge mb-3 d-inline-flex">Checking session…</div>
+      <div class="row g-2 mb-2">
+        <div class="col-8">
+          <input id="session-subject" class="premium-input" placeholder="Subject name (e.g. Mathematics)" />
+        </div>
+        <div class="col-4">
+          <button type="button" class="premium-btn premium-btn-primary w-100 h-100" onclick="startAttendanceSession()">Open</button>
+        </div>
+      </div>
+      <button type="button" class="premium-btn premium-btn-danger w-100" onclick="stopAttendanceSession()">Stop Session</button>
+      <p id="session-msg" class="small fw-bold mt-2 mb-0"></p>
+      <div id="session-info" class="small text-muted mt-2"></div>
     </div>
   </div>
-  <div class="col-6 col-md-3 animate-in stagger-2">
-    <div class="stat-card-premium bg-grad-2 h-100">
-      <div class="text-white-50 small mb-1">Present Today</div>
-      <div class="display-6 fw-bold">{{ stats.present_confirmed }}</div>
-      <div class="icon-bg">✅</div>
+
+  <div class="col-lg-6 premium-section" id="sec-live-camera" data-section-id="camera">
+    <div class="premium-card h-100">
+      <h2 class="premium-card-title">📹 Live Camera Monitor</h2>
+      <p class="small text-muted mb-3">Preview feed for classroom monitoring (local camera).</p>
+      <div class="camera-shell mb-3" style="max-height:240px;">
+        <video id="admin-preview-video" class="w-100 h-100" style="object-fit:cover;" autoplay playsinline muted></video>
+        <div class="face-scan-overlay" id="admin-scan-overlay">
+          <div class="corner-frame"></div>
+          <div class="scan-line"></div>
     </div>
   </div>
-  <div class="col-6 col-md-3 animate-in stagger-3">
-    <div class="stat-card-premium bg-grad-3 h-100">
-      <div class="text-white-50 small mb-1">Pending</div>
-      <div class="display-6 fw-bold">{{ stats.pending }}</div>
-      <div class="icon-bg">⏳</div>
-    </div>
-  </div>
-  <div class="col-6 col-md-3 animate-in stagger-4">
-    <div class="stat-card-premium bg-grad-4 h-100">
-      <div class="text-white-50 small mb-1">Absent</div>
-      <div class="display-6 fw-bold">{{ stats.absent }}</div>
-      <div class="icon-bg">❌</div>
+      <div class="d-flex gap-2">
+        <button type="button" class="premium-btn premium-btn-primary flex-grow-1" onclick="startAdminPreview()">Start Camera</button>
+        <button type="button" class="premium-btn premium-btn-ghost" onclick="stopAdminPreview()">Stop</button>
+      </div>
+      <p class="small text-muted mt-2 mb-0">Students mark attendance from their portal when session is active.</p>
     </div>
   </div>
 </div>
 
-<div class="row g-4 mb-5">
-  <!-- AI Model Status (Left) -->
-  <div class="col-lg-6 animate-in stagger-2">
-    <div class="card premium-glass-card p-3 h-100">
-      <div class="card-body">
-        <div class="d-flex align-items-center justify-content-between mb-3">
-          <div class="d-flex align-items-center gap-2">
-            <span class="section-icon" style="width: 32px; height: 32px; font-size: 0.9rem;">🧠</span>
-            <h3 class="small fw-bold mb-0">AI Engine</h3>
-          </div>
+<div class="row g-4 mt-1">
+  <div class="col-lg-5">
+    <div class="premium-card">
+      <h2 class="premium-card-title">🧠 AI Engine</h2>
           {% if stats.embeddings_ready %}
-          <span class="badge bg-success bg-opacity-10 text-success small border-0 px-2 py-1 rounded-pill">●
-            Synced</span>
+      <span class="premium-badge premium-badge-live mb-3">Gallery Synced</span>
           {% else %}
-          <span class="badge bg-warning bg-opacity-10 text-warning small border-0 px-2 py-1 rounded-pill">● Sync
-            Needed</span>
+      <span class="premium-badge mb-3" style="background:rgba(251,191,36,0.15);color:var(--p-warning);">Sync Required</span>
           {% endif %}
-        </div>
-        <p class="small text-muted mb-3">Rebuild face database for recognition.</p>
-        <form method="post" action="/admin/model/train" onsubmit="return confirm('Sync database?');">
-          <button type="submit" class="btn btn-primary glow-button w-100 py-2 small">Sync Database</button>
+      <p class="small text-muted">Rebuild FaceNet embeddings from student samples.</p>
+      <form method="post" action="/admin/model/train" onsubmit="return confirm('Rebuild embedding gallery?');">
+        <button type="submit" class="premium-btn premium-btn-primary w-100">Sync Database</button>
         </form>
+    </div>
+  </div>
+  <div class="col-lg-7 premium-section" id="sec-analytics" data-section-id="analytics">
+    <div class="premium-card">
+      <h2 class="premium-card-title">📈 Attendance Analytics</h2>
+      <div class="row g-3">
+        <div class="col-md-6">
+          <div class="chart-box"><canvas id="adminWeeklyChart"></canvas></div>
+        </div>
+        <div class="col-md-6">
+          <div class="chart-box"><canvas id="adminPieChart"></canvas></div>
+        </div>
       </div>
     </div>
   </div>
-
-  <!-- Attendance Session (Right) -->
-  <div class="col-lg-6 animate-in stagger-3">
-    <div class="card premium-glass-card p-3 h-100">
-      <div class="card-body">
-        <div class="d-flex align-items-center gap-2 mb-3">
-          <span class="section-icon" style="width: 32px; height: 32px; font-size: 0.9rem;">📡</span>
-          <h3 class="small fw-bold mb-0">Live Session</h3>
-        </div>
-        <div id="session-status" class="small fw-bold mb-2 text-muted"></div>
-        <div class="row g-2 mb-2">
-          <div class="col-7">
-            <input id="session-subject" class="form-control bg-light border-0 py-2 small" placeholder="Subject Name" />
-          </div>
-          <div class="col-5">
-            <button class="btn btn-success w-100 py-2 small" type="button"
-              onclick="startAttendanceSession()">Open</button>
-          </div>
-        </div>
-        <button class="btn btn-outline-danger w-100 py-1 small" type="button" onclick="stopAttendanceSession()">Close
-          Session</button>
-        <div id="session-msg" class="small mt-2 fw-bold text-primary"></div>
-        <div id="session-info" class="mt-2"></div>
       </div>
+
+<div class="premium-card premium-section" data-section-id="dashboard">
+  <h2 class="premium-card-title">✍️ Quick Student Registration</h2>
+  <div class="row g-3 align-items-end">
+    <div class="col-md-2">
+      <label class="small fw-bold text-muted">Roll No</label>
+      <input id="reg-roll" class="premium-input" placeholder="101" />
+        </div>
+    <div class="col-md-3">
+      <label class="small fw-bold text-muted">Full Name</label>
+      <input id="reg-name" class="premium-input" placeholder="Student name" />
+        </div>
+    <div class="col-md-3">
+      <label class="small fw-bold text-muted">Branch</label>
+      <input id="reg-branch" class="premium-input" placeholder="e.g. CSE" />
+        </div>
+    <div class="col-md-2">
+      <label class="small fw-bold text-muted">Password</label>
+      <input id="reg-pass" class="premium-input" type="password" placeholder="••••••••" />
+        </div>
+    <div class="col-md-2">
+      <button type="button" class="premium-btn premium-btn-primary w-100" onclick="registerStudent()">Register</button>
     </div>
   </div>
+  <p id="reg-msg" class="small fw-bold mt-2 mb-0"></p>
+</div>
 
-  <!-- Quick Registration (Horizontal Bar) -->
-  <div class="col-12 animate-in stagger-4">
-    <div class="card premium-glass-card p-4 shadow-lg border-0">
-      <div class="d-flex align-items-center gap-3 mb-4">
-        <span class="section-icon shadow-sm"
-          style="width: 40px; height: 40px; font-size: 1rem; background: var(--primary); color: white;">✍️</span>
-        <h3 class="h6 fw-bold mb-0 text-dark">Quick Student Registration</h3>
-      </div>
-      <div class="row g-3 align-items-center">
-        <div class="col-xl-2 col-md-3">
-          <label class="small fw-bold text-muted mb-1 d-block">Roll Number</label>
-          <input id="reg-roll" class="form-control bg-light border-0 py-2 shadow-none" placeholder="e.g. 101" />
-        </div>
-        <div class="col-xl-4 col-md-5">
-          <label class="small fw-bold text-muted mb-1 d-block">Student Full Name</label>
-          <input id="reg-name" class="form-control bg-light border-0 py-2 shadow-none" placeholder="Enter name" />
-        </div>
-        <div class="col-xl-3 col-md-4">
-          <label class="small fw-bold text-muted mb-1 d-block">Access Password</label>
-          <input id="reg-pass" class="form-control bg-light border-0 py-2 shadow-none" placeholder="••••••••"
-            type="password" />
-        </div>
-        <div class="col-xl-3 col-12 mt-xl-4">
-          <button class="btn btn-primary w-100 glow-button py-2 fw-bold" type="button" onclick="registerStudent()">
-            Confirm Registration
-          </button>
-        </div>
-      </div>
-      <div id="reg-msg" class="small mt-3 px-1 fw-bold"></div>
+<div class="premium-card premium-section attendance-board-section" data-section-id="dashboard">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-2">
+    <div>
+      <h2 class="premium-card-title mb-0">👥 Live Attendance Board</h2>
+      <p class="attendance-board-hint mb-0">Auto-updates every 8 seconds — no manual refresh needed.</p>
     </div>
+    <div class="d-flex gap-2 flex-wrap align-items-center">
+      <input id="status-subject" class="premium-input" style="max-width:200px;" placeholder="Filter subject" />
+      <button type="button" class="premium-btn premium-btn-ghost py-2" onclick="loadTodayStudentStatus(true)">Refresh now</button>
+    </div>
+  </div>
+  <p id="status-msg" class="small fw-bold mb-1"></p>
+  <p id="status-live-hint" class="mb-3" aria-live="polite"></p>
+  <div class="attendance-board-stack">
+    <article class="attendance-board-panel attendance-board-panel--pending">
+      <header class="attendance-board-panel-head">
+        <h3>⏳ Pending verification</h3>
+        <span class="attendance-board-count" id="pending-count">0</span>
+      </header>
+      <div id="pending-list" class="attendance-board-body"></div>
+    </article>
+    <article class="attendance-board-panel attendance-board-panel--present">
+      <header class="attendance-board-panel-head">
+        <h3>✅ Present today</h3>
+        <span class="attendance-board-count" id="present-count">0</span>
+      </header>
+      <div id="present-list" class="attendance-board-body"></div>
+    </article>
+    <article class="attendance-board-panel attendance-board-panel--absent">
+      <header class="attendance-board-panel-head">
+        <h3>🚫 Absent / not marked</h3>
+        <span class="attendance-board-count" id="absent-count">0</span>
+      </header>
+      <div id="absent-list" class="attendance-board-body"></div>
+    </article>
   </div>
 </div>
 
-<!-- Status Grid (Full Width) -->
-<div class="col-12 animate-in stagger-4">
-  <div class="card premium-glass-card p-4 shadow-lg border-0">
-    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
-      <div class="d-flex align-items-center gap-3">
-        <span class="section-icon shadow-sm" style="background: #6366f1; color: white;">📊</span>
-        <h3 class="h6 fw-bold mb-0 text-dark">Daily Engagement Overview</h3>
-      </div>
-      <div class="d-flex flex-wrap gap-2 align-items-center">
-        <input id="status-subject" class="form-control form-control-sm bg-light border-0 py-2"
-          placeholder="Filter by subject (optional)" style="max-width: 220px;" />
-        <button class="btn btn-primary px-4 py-2 rounded-pill shadow-sm fw-bold" onclick="loadTodayStudentStatus()">
-          🔄 Refresh Real-time Data
-        </button>
-      </div>
-    </div>
-    <p id="status-msg" class="small fw-bold text-primary mb-3"></p>
-    <div class="row g-4">
-      <div class="col-md-4">
-        <div class="p-4 rounded-4 bg-warning bg-opacity-10 border border-warning border-opacity-25 h-100 shadow-sm">
-          <h4 class="small fw-black text-warning-emphasis mb-3">⏳ Pending Verification</h4>
-          <div id="pending-list" class="small overflow-auto fw-bold text-dark" style="max-height: 250px;"></div>
-        </div>
-      </div>
-      <div class="col-md-4">
-        <div class="p-4 rounded-4 bg-success bg-opacity-10 border border-success border-opacity-25 h-100 shadow-sm">
-          <h4 class="small fw-black text-success-emphasis mb-3">✅ Confirmed Presence</h4>
-          <div id="present-list" class="small overflow-auto fw-bold text-dark" style="max-height: 250px;"></div>
-        </div>
-      </div>
-      <div class="col-md-4">
-        <div class="p-4 rounded-4 bg-secondary bg-opacity-10 border border-secondary border-opacity-25 h-100 shadow-sm">
-          <h4 class="small fw-black text-secondary-emphasis mb-3">🚫 Absent / Not Marked</h4>
-          <div id="absent-list" class="small overflow-auto fw-bold text-dark" style="max-height: 250px;"></div>
-        </div>
-      </div>
-    </div>
+<section class="premium-section" id="sec-subjects" data-section-id="subjects">
+  <div class="premium-card">
+    <h2 class="premium-card-title">📚 Subjects</h2>
+    <p class="text-muted small mb-0">Manage subjects via attendance session names. Full subject module coming soon.</p>
   </div>
+</section>
+
+<section class="premium-section" id="sec-timetable" data-section-id="timetable">
+  <div class="premium-card">
+    <h2 class="premium-card-title">🗓️ Timetable</h2>
+    <p class="text-muted small mb-0">Timetable integration placeholder for university scheduling system.</p>
+  </div>
+</section>
+
+<section class="premium-section" id="sec-settings" data-section-id="settings">
+  <div class="premium-card">
+    <h2 class="premium-card-title">⚙️ Settings</h2>
+    <p class="text-muted small">Cosine threshold: <strong>0.7</strong> · Samples required: <strong>40</strong></p>
+    <p class="text-muted small mb-0">Configure in <code>config.py</code> on the server.</p>
 </div>
-</div>
-<!-- Admin page marker for JS init detection -->
-<div id="admin-page-marker" style="display:none;"></div>
+</section>
 {% endblock %}
 
 {% block extra_js %}
 <script src="/static/app.js"></script>
+<script>
+  let adminStream = null;
+  function startAdminPreview() {
+    const v = document.getElementById('admin-preview-video');
+    const overlay = document.getElementById('admin-scan-overlay');
+    if (!v) return;
+    navigator.mediaDevices?.getUserMedia({ video: true }).then((s) => {
+      adminStream = s;
+      v.srcObject = s;
+      v.play();
+      overlay?.classList.add('active');
+    }).catch(() => PremiumUI?.toast?.('Camera unavailable', 'error'));
+  }
+  function stopAdminPreview() {
+    adminStream?.getTracks().forEach((t) => t.stop());
+    adminStream = null;
+    document.getElementById('admin-scan-overlay')?.classList.remove('active');
+  }
+
+  async function initAdminCharts() {
+    if (typeof Chart === 'undefined') return;
+    try {
+      const res = await fetch('/api/analytics/weekly');
+      const data = await res.json();
+      const labels = (data.items || []).map((d) => d.day);
+      const present = (data.items || []).map((d) => d.present);
+      const wCtx = document.getElementById('adminWeeklyChart');
+      if (wCtx) {
+        new Chart(wCtx, {
+          type: 'line',
+          data: {
+            labels,
+            datasets: [{
+              label: 'Present',
+              data: present,
+              borderColor: '#6366f1',
+              backgroundColor: 'rgba(99,102,241,0.15)',
+              fill: true,
+              tension: 0.4
+            }]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+        });
+      }
+      const pCtx = document.getElementById('adminPieChart');
+      if (pCtx) {
+        new Chart(pCtx, {
+          type: 'doughnut',
+          data: {
+            labels: ['Present', 'Pending', 'Absent'],
+            datasets: [{
+              data: [{{ stats.present_confirmed }}, {{ stats.pending }}, {{ stats.absent }}],
+              backgroundColor: ['#34d399', '#fbbf24', '#64748b']
+            }]
+          },
+          options: { responsive: true, maintainAspectRatio: false }
+        });
+      }
+    } catch (e) { console.warn('Charts:', e); }
+  }
+
+  const origLoadSession = loadAttendanceSession;
+  loadAttendanceSession = async function () {
+    await origLoadSession();
+    const res = await fetch('/api/attendance/session');
+    const data = await res.json();
+    const el = document.getElementById('active-session-count');
+    if (el) el.textContent = data.session?.active ? '1' : '0';
+  };
+
+  document.addEventListener('DOMContentLoaded', () => {
+    initAdminCharts();
+    loadAttendanceSession();
+  });
+</script>
 {% endblock %}

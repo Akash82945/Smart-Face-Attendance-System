@@ -61,7 +61,7 @@ def authenticate(username, password):
     return False, None
 
 
-def register_student(roll_no, name, password):
+def register_student(roll_no, name, password, branch=None):
     users = load_users()
     key = str(roll_no).strip()
 
@@ -71,11 +71,14 @@ def register_student(roll_no, name, password):
     if key in users:
         return False, "Student already exists."
 
-    users[key] = {
+    entry = {
         "password": hash_password(password),
         "role": "student",
         "name": name.strip(),
     }
+    if branch and str(branch).strip():
+        entry["branch"] = str(branch).strip()
+    users[key] = entry
     save_users(users)
     return True, "Student registered successfully."
 
@@ -85,7 +88,13 @@ def list_students():
     students = []
     for username, data in users.items():
         if data.get("role") == "student":
-            students.append({"roll_no": username, "name": data.get("name", "")})
+            students.append(
+                {
+                    "roll_no": username,
+                    "name": data.get("name", ""),
+                    "branch": data.get("branch", ""),
+                }
+            )
     return sorted(students, key=lambda x: x["roll_no"])
 
 

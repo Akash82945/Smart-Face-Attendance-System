@@ -105,9 +105,22 @@ async function loadStudentProfile() {
   if (!data.ok) return;
   const profile = data.profile || {};
   setText("student-name", profile.name || "");
+  setText("student-name-detail", profile.name || "");
   setText("student-roll", profile.roll_no || "");
+  setText("student-roll-detail", profile.roll_no || "");
+  setText("student-branch", profile.branch || "");
+  setText("student-college", profile.college_name || "");
+  const rollLabel = document.getElementById("student-roll");
+  if (rollLabel && profile.roll_no && rollLabel.tagName === "P") {
+    rollLabel.innerHTML = `Roll No: <strong>${escapeHtml(profile.roll_no)}</strong>`;
+  }
   const img = document.getElementById("profile-photo");
-  if (img && profile.photo_url) img.src = profile.photo_url;
+  const heroImg = document.getElementById("profile-hero-photo");
+  const thumb = document.getElementById("sidebar-profile-thumb");
+  const photoUrl = profile.photo_url || "/static/placeholder.svg";
+  if (img) img.src = photoUrl;
+  if (heroImg) heroImg.src = photoUrl;
+  if (thumb && profile.photo_url) thumb.src = profile.photo_url;
   setDataCollectionVisibility(profile.ready_for_training, profile.sample_count || 0, profile.required_samples || 40);
 }
 
@@ -128,7 +141,13 @@ async function uploadProfilePhoto() {
   }
   if (msg) msg.textContent = data.message || "Photo updated.";
   const img = document.getElementById("profile-photo");
-  if (img && data.photo_url) img.src = data.photo_url;
+  const heroImg = document.getElementById("profile-hero-photo");
+  const thumb = document.getElementById("sidebar-profile-thumb");
+  if (data.photo_url) {
+    if (img) img.src = data.photo_url;
+    if (heroImg) heroImg.src = data.photo_url;
+    if (thumb) thumb.src = data.photo_url;
+  }
 }
 
 async function loadStudents() {
@@ -156,26 +175,38 @@ async function loadStudents() {
 async function registerStudent() {
   const roll = document.getElementById("reg-roll")?.value || "";
   const name = document.getElementById("reg-name")?.value || "";
+  const branch = document.getElementById("reg-branch")?.value || "";
   const pass = document.getElementById("reg-pass")?.value || "";
   const form = new FormData();
   form.append("roll_no", roll);
   form.append("name", name);
+  form.append("branch", branch);
   form.append("password", pass);
   const data = await postForm("/api/students/register", form);
   const msg = document.getElementById("reg-msg");
   if (msg) msg.textContent = data.message || "Done";
 }
 
-async function loadTodaySummary() {
+function updateDashboardStat(key, value) {
+  const el = document.querySelector(`[data-stat="${key}"]`);
+  if (!el) return;
+  const n = Number(value) || 0;
+  el.dataset.countTo = String(n);
+  el.textContent = String(n);
+}
+
+async function loadTodaySummary(showToast = false) {
   const res = await fetch("/api/attendance/today-summary");
   const data = await res.json();
-  const target = document.getElementById("today-summary");
-  renderKeyValueTable(target, {
-    total_students: data.total_students ?? 0,
-    present_confirmed: data.present_confirmed ?? 0,
-    pending: data.pending ?? 0,
-    absent: data.absent ?? 0,
-  });
+  if (!data.ok && data.message) {
+    if (showToast) window.PremiumUI?.toast?.(data.message, "error");
+    return;
+  }
+  updateDashboardStat("total_students", data.total_students ?? 0);
+  updateDashboardStat("present_confirmed", data.present_confirmed ?? 0);
+  updateDashboardStat("pending", data.pending ?? 0);
+  updateDashboardStat("absent", data.absent ?? 0);
+  if (showToast) window.PremiumUI?.toast?.("Dashboard stats updated", "success");
 }
 
 async function confirmAttendance() {
@@ -189,6 +220,14 @@ async function confirmAttendance() {
   if (msg) msg.textContent = data.message || "Done";
 }
 
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 function renderStatusList(targetId, rows, actionType, subject) {
   const target = document.getElementById(targetId);
   if (!target) return;
@@ -197,19 +236,43 @@ function renderStatusList(targetId, rows, actionType, subject) {
     return;
   }
   const actionLabel =
-    actionType === "confirm" ? "Confirm" : actionType === "absent" ? "Mark Absent" : "Mark Present";
+    actionType === "confirm" ? "Confirm" : actionType === "absent" ? "Mark absent" : "Mark present";
   const actionValue = actionType === "confirm" ? "Confirmed" : actionType === "absent" ? "Absent" : "Confirmed";
-  const tableRows = rows
-    .map(
-      (s) => `<tr>
-        <td>${s.roll_no || ""}</td>
-        <td>${s.name || ""}</td>
-        <td><span class="status-badge status-${(s.status || "").toLowerCase()}">${s.status || ""}</span></td>
-        <td><button class="small-btn" data-roll="${s.roll_no || ""}" data-status="${actionValue}" data-subject="${subject || ""}">${actionLabel}</button></td>
-      </tr>`
-    )
+  const statusClass = (status) => {
+    const s = String(status || "").toLowerCase();
+    if (s === "pending") return "pending";
+    if (s === "present" || s === "confirmed") return "present";
+    if (s === "absent") return "absent";
+    return "pending";
+  };
+  const actionBtnClass =
+    actionType === "confirm"
+      ? "board-action-btn confirm"
+      : actionType === "absent"
+        ? "board-action-btn absent-action"
+        : "board-action-btn";
+  const listRows = rows
+    .map((s) => {
+      const roll = escapeHtml(s.roll_no || "");
+      const name = escapeHtml(s.name || "—");
+      const st = escapeHtml(s.status || "");
+      const rollAttr = String(s.roll_no || "").replace(/"/g, "&quot;");
+      return `<div class="attendance-student-item">
+        <div class="attendance-student-main">
+          <span class="student-roll">${roll}</span>
+          <span class="student-name">${name}</span>
+        </div>
+        <span class="status-badge status-${statusClass(s.status)}">${st}</span>
+        <button type="button" class="${actionBtnClass}" data-roll="${rollAttr}" data-status="${actionValue}" data-subject="${escapeHtml(subject || "")}">${actionLabel}</button>
+      </div>`;
+    })
     .join("");
-  target.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Roll No</th><th>Name</th><th>Status</th><th>Action</th></tr></thead><tbody>${tableRows}</tbody></table></div>`;
+  target.innerHTML = `<div class="attendance-student-list">
+    <div class="attendance-student-list-head">
+      <span>Roll No</span><span>Name</span><span>Status</span><span>Action</span>
+    </div>
+    ${listRows}
+  </div>`;
   target.querySelectorAll("button[data-roll]").forEach((btn) => {
     btn.addEventListener("click", () => {
       updateStudentStatus(btn.dataset.roll, btn.dataset.status, btn.dataset.subject);
@@ -217,27 +280,73 @@ function renderStatusList(targetId, rows, actionType, subject) {
   });
 }
 
-async function loadTodayStudentStatus() {
+let adminStatusTimer = null;
+
+function stopAdminStatusPolling() {
+  if (adminStatusTimer) {
+    clearInterval(adminStatusTimer);
+    adminStatusTimer = null;
+  }
+}
+
+function startAdminStatusPolling() {
+  stopAdminStatusPolling();
+  const board = document.getElementById("pending-list");
+  if (!board) return;
+  loadTodayStudentStatus(false);
+  adminStatusTimer = setInterval(() => loadTodayStudentStatus(false), 8000);
+}
+
+async function loadTodayStudentStatus(showToastOnManual = true) {
   const subject = document.getElementById("status-subject")?.value || "";
   const query = subject ? `?subject=${encodeURIComponent(subject)}` : "";
-  const res = await fetch(`/api/attendance/today-students${query}`);
-  const data = await res.json();
+  const liveHint = document.getElementById("status-live-hint");
   const msg = document.getElementById("status-msg");
-  if (!data.ok) {
-    if (msg) msg.textContent = data.message || "Failed to load status.";
-    return;
+  try {
+    const res = await fetch(`/api/attendance/today-students${query}`);
+    const data = await res.json();
+    if (!data.ok) {
+      if (msg) msg.textContent = data.message || "Failed to load status.";
+      if (liveHint) liveHint.textContent = "Update failed";
+      return;
+    }
+
+    const rows = data.students || [];
+    const pending = rows.filter((r) => r.status === "Pending");
+    const present = rows.filter((r) => r.status === "Present");
+    const absent = rows.filter((r) => r.status === "Absent");
+
+    renderStatusList("pending-list", pending, "confirm", subject);
+    renderStatusList("present-list", present, "absent", subject);
+    renderStatusList("absent-list", absent, "present", subject);
+
+    const setCount = (id, n) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = String(n);
+    };
+    setCount("pending-count", pending.length);
+    setCount("present-count", present.length);
+    setCount("absent-count", absent.length);
+
+    const subjLabel = subject || "all subjects";
+    const timeStr = new Date().toLocaleTimeString();
+    if (msg) {
+      msg.textContent = `${rows.length} students · ${subjLabel} · ${data.today || ""} · ${timeStr}`;
+    }
+    if (liveHint) {
+      liveHint.textContent = `Live · ${timeStr}`;
+      liveHint.classList.add("live");
+    }
+    if (showToastOnManual && typeof PremiumUI !== "undefined" && PremiumUI.toast) {
+      PremiumUI.toast(`Loaded ${rows.length} students`, "success");
+    }
+  } catch (err) {
+    if (msg) msg.textContent = "Could not refresh attendance board.";
+    if (liveHint) {
+      liveHint.textContent = "Connection error";
+      liveHint.classList.remove("live");
+    }
   }
-
-  const rows = data.students || [];
-  const pending = rows.filter((r) => r.status === "Pending");
-  const present = rows.filter((r) => r.status === "Present");
-  const absent = rows.filter((r) => r.status === "Absent");
-
-  renderStatusList("pending-list", pending, "confirm", subject);
-  renderStatusList("present-list", present, "absent", subject);
-  renderStatusList("absent-list", absent, "present", subject);
-
-  if (msg) msg.textContent = `Loaded ${rows.length} students for ${subject || "all subjects"} (${data.today}).`;
 }
 
 async function updateStudentStatus(rollNo, status, subject) {
@@ -248,7 +357,7 @@ async function updateStudentStatus(rollNo, status, subject) {
   const data = await postForm("/api/attendance/manual-status", form);
   const msg = document.getElementById("status-msg");
   if (msg) msg.textContent = data.message || "Updated.";
-  await loadTodayStudentStatus();
+  await loadTodayStudentStatus(false);
 }
 
 async function startCamera() {
@@ -319,8 +428,20 @@ function captureDataUrl(options = {}) {
   return canvas.toDataURL("image/jpeg", quality);
 }
 
+async function captureLivenessBurst(count = 3, delayMs = 400) {
+  const frames = [];
+  for (let i = 0; i < count; i++) {
+    const url = captureDataUrl({ width: 640, height: 480, quality: 0.85 });
+    if (!url) return null;
+    frames.push(url);
+    if (i < count - 1) {
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+  return frames;
+}
+
 async function markAttendance() {
-  const imageData = captureDataUrl({ width: 640, height: 480, quality: 0.85 });
   const msg = document.getElementById("mark-msg");
   const resultBox = document.getElementById("mark-result-box");
   const resultIcon = document.getElementById("mark-result-icon");
@@ -328,26 +449,38 @@ async function markAttendance() {
   const resultDetail = document.getElementById("mark-result-detail");
   const markBtn = document.getElementById("mark-btn");
 
-  if (!imageData) {
-    if (msg) msg.textContent = "Please start camera first and wait 1-2 seconds.";
+  if (markBtn) {
+    markBtn.disabled = true;
+    markBtn.textContent = "⏳ Liveness scan…";
+  }
+  if (msg) msg.textContent = "Look at the camera — move your head slightly…";
+  if (resultBox) resultBox.style.display = "none";
+
+  const burst = await captureLivenessBurst(3, 400);
+  if (!burst || burst.length < 3) {
+    if (msg) msg.textContent = "Please start camera first and wait 1–2 seconds.";
+    if (markBtn) {
+      markBtn.disabled = false;
+      markBtn.textContent = "Mark Attendance";
+    }
     return;
   }
 
-  // Show loading state
-  if (markBtn) {
-    markBtn.disabled = true;
-    markBtn.textContent = "⏳ Processing...";
-  }
-  if (msg) msg.textContent = "";
-  if (resultBox) resultBox.style.display = "none";
+  if (markBtn) markBtn.textContent = "⏳ Verifying face…";
 
   const form = new FormData();
-  form.append("image_data", imageData);
+  form.append("image_data", burst[0]);
+  form.append("image_data_2", burst[1]);
+  form.append("image_data_3", burst[2]);
 
   try {
     const data = await postForm("/api/attendance/mark", form);
 
     if (data.ok) {
+      window.PremiumUI?.toast?.(data.message || "Attendance marked!", "success");
+      if (typeof window.PremiumUI?.closeCameraModal === "function") {
+        setTimeout(() => window.PremiumUI.closeCameraModal(), 1200);
+      }
       // SUCCESS
       if (resultBox) {
         resultBox.style.display = "block";
@@ -368,6 +501,7 @@ async function markAttendance() {
         await loadTodayStatus();
       }
     } else {
+      window.PremiumUI?.toast?.(data.message || "Recognition failed", "error");
       // FAILED
       if (resultBox) {
         resultBox.style.display = "block";
@@ -719,12 +853,18 @@ async function loadAttendanceSession() {
     const markBtn = document.getElementById("mark-btn");
     if (status) {
       if (session.active) {
-        status.innerHTML = `<span style="color:#198754;">● Active</span> — <strong>${session.subject}</strong>`;
+        status.className = "premium-badge premium-badge-live";
+        status.innerHTML = `● Active — <strong>${session.subject}</strong>`;
       } else {
-        status.innerHTML = `<span style="color:#dc3545;">● Closed</span> — Students cannot mark attendance`;
+        status.className = "premium-badge";
+        status.style.background = "rgba(248,113,113,0.12)";
+        status.style.color = "var(--p-danger)";
+        status.innerHTML = `● Closed — Session not open`;
       }
     }
     if (markBtn) markBtn.disabled = !session.active;
+    const scannerBtn = document.getElementById("open-scanner-btn");
+    if (scannerBtn) scannerBtn.disabled = !session.active;
   } catch (err) {
     console.error("loadAttendanceSession error:", err);
   }
@@ -757,6 +897,7 @@ async function startAttendanceSession() {
       msg.style.color = data.ok ? "#198754" : "#dc3545";
     }
     await loadAttendanceSession();
+    if (document.getElementById("pending-list")) await loadTodayStudentStatus(false);
   } catch (err) {
     if (msg) {
       msg.textContent = "❌ Failed to start session. Check server connection.";
@@ -775,6 +916,7 @@ async function stopAttendanceSession() {
       msg.style.color = data.ok ? "#198754" : "#dc3545";
     }
     await loadAttendanceSession();
+    if (document.getElementById("pending-list")) await loadTodayStudentStatus(false);
   } catch (err) {
     if (msg) {
       msg.textContent = "❌ Failed to stop session. Check server connection.";
@@ -800,6 +942,7 @@ window.startAttendanceSession = startAttendanceSession;
 window.stopAttendanceSession = stopAttendanceSession;
 window.loadAttendanceSession = loadAttendanceSession;
 window.uploadProfilePhoto = uploadProfilePhoto;
+window.loadStudentProfile = loadStudentProfile;
 window.loadTodayStatus = loadTodayStatus;
 
 // Safe Initialization
@@ -817,6 +960,10 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   initInteractiveCards();
+
+  if (document.querySelector(".student-profile-page")) {
+    safeInit("Student Profile Page", loadStudentProfile);
+  }
 
   // Student Dashboard specific init
   const isStudentPage = !!document.getElementById("mark-btn");
@@ -875,6 +1022,14 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     safeInit("Today Summary", loadTodaySummary);
     safeInit("Attendance Session", loadAttendanceSession);
-    safeInit("Today Student Status", loadTodayStudentStatus);
+    safeInit("Live Attendance Board", startAdminStatusPolling);
+    const statusSubject = document.getElementById("status-subject");
+    if (statusSubject) {
+      statusSubject.addEventListener("change", () => loadTodayStudentStatus(false));
+      statusSubject.addEventListener("input", () => {
+        clearTimeout(statusSubject._debounce);
+        statusSubject._debounce = setTimeout(() => loadTodayStudentStatus(false), 400);
+      });
+    }
   }
 });

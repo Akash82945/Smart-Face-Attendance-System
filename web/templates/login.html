@@ -1,66 +1,54 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Face Attendance Login</title>
-  <link rel="stylesheet" href="/static/style.css" />
+  <title>Login · KCET AI Face Attendance</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/premium.css" />
 </head>
-<body>
-  <main class="container">
-    <header class="brand">
-      <span class="brand-tag">Official Portal</span>
-      <h2 class="college-name">Khalsa College of Engineering and Technology</h2>
-    </header>
-    <div class="auth-grid">
-      <section class="auth-hero glass">
-        <div class="pill subtle-float"><span class="pill-dot"></span> Smart • Fast • Secure</div>
-        <h1 class="gradient-text" style="font-size: clamp(1.7rem, 3vw, 2.35rem); margin: 12px 0 8px;">Face Attendance System</h1>
-        <p class="intro" style="margin: 0 0 10px;">Sign in to manage students, train the model, and mark attendance in seconds.</p>
-        <ul class="feature-list" style="margin-top: 10px;">
-          <li>Real-time face recognition workflow</li>
-          <li>Role-based dashboards (Admin / Teacher / Student)</li>
-          <li>Attendance analytics & exports</li>
+<body class="premium-body">
+  <div id="toast-root"></div>
+  <main class="premium-login-page">
+    <div class="premium-login-grid">
+      <section class="premium-card p-4 p-lg-5">
+        <div class="premium-logo-ring mb-4">KCET</div>
+        <p class="premium-college-name mb-2">Khalsa College of Engineering and Technology</p>
+        <h1 class="display-6 fw-bold text-gradient mb-3">AI Face Attendance System</h1>
+        <p class="text-muted mb-4">University-grade neural recognition · Secure sessions · Real-time analytics</p>
+        <ul class="list-unstyled small text-muted mb-4">
+          <li class="mb-2">✓ FaceNet + MTCNN deep learning</li>
+          <li class="mb-2">✓ Teacher & student dashboards</li>
+          <li class="mb-2">✓ Attendance reports & exports</li>
         </ul>
-
-        <div class="stat-row">
-          <div class="stat-card">
-            <div class="k">Recognition</div>
-            <div class="v">Multi-face</div>
-          </div>
-          <div class="stat-card">
-            <div class="k">Attendance</div>
-            <div class="v">Auto-log</div>
-          </div>
-          <div class="stat-card">
-            <div class="k">Security</div>
-            <div class="v">Sessions</div>
-          </div>
+        <div class="premium-stat-grid" style="grid-template-columns:repeat(3,1fr);">
+          <div class="premium-stat p-2 mb-0"><div class="label">Match</div><div class="value" style="font-size:1.25rem;">0.7+</div></div>
+          <div class="premium-stat p-2 mb-0"><div class="label">Speed</div><div class="value" style="font-size:1.25rem;">&lt;1s</div></div>
+          <div class="premium-stat p-2 mb-0"><div class="label">Secure</div><div class="value" style="font-size:1.25rem;">256</div></div>
         </div>
       </section>
 
-      <form method="post" action="/login" class="card glass">
-        <h2 class="section-title"><span class="section-icon">🔐</span> Secure Login</h2>
-        <label>Login Type</label>
-        <select name="login_type" required>
-          <option value="admin">Admin</option>
+      <form method="post" action="/login" class="premium-card p-4 p-lg-5">
+        <h2 class="h5 fw-bold mb-4">🔐 Secure Login</h2>
+        <label class="small fw-bold text-muted mb-1">Login Type</label>
+        <select name="login_type" class="premium-input mb-3" required>
+          <option value="admin">Admin / Teacher</option>
           <option value="student">Student</option>
         </select>
-
-        <label>Username</label>
-        <input name="username" type="text" required placeholder="Enter your username" />
-
-        <label>Password</label>
-        <input name="password" type="password" required placeholder="Enter your password" />
-
-        <button type="submit">Sign In</button>
-        <p class="muted-text"><a href="/forgot-password">Forgot password?</a></p>
+        <label class="small fw-bold text-muted mb-1">Username</label>
+        <input name="username" type="text" class="premium-input mb-3" required placeholder="Roll no or admin ID" />
+        <label class="small fw-bold text-muted mb-1">Password</label>
+        <input name="password" type="password" class="premium-input mb-4" required placeholder="••••••••" />
+        <button type="submit" class="premium-btn premium-btn-primary w-100 py-3 mb-3">Sign In</button>
+        <p class="small text-center text-muted mb-0"><a href="/forgot-password" class="text-decoration-none" style="color:var(--p-accent);">Forgot password?</a></p>
         {% if error %}
-        <p class="error">{{ error }}</p>
+        <p class="small text-danger fw-bold mt-3 mb-0 text-center">{{ error }}</p>
         {% endif %}
       </form>
     </div>
-    <footer class="site-footer">Crafted by <span class="team-name">Byte Force</span> Team</footer>
+    <footer class="text-center mt-4 small text-muted w-100">Crafted by <strong>Byte Force</strong> Team · 2026</footer>
   </main>
+  <script src="/static/premium-ui.js"></script>
 </body>
 </html>

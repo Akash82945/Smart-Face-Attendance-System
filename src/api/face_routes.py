@@ -9,14 +9,13 @@ from typing import Optional
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import JSONResponse
 
-from config import EMBEDDINGS_DIR, SAMPLES_REQUIRED
+from config import DATASET_DIR, EMBEDDINGS_DIR, SAMPLES_REQUIRED
+from src.services.attendance_service import mark_attendance
 from src.services.auth_service import load_users
 from src.services.embedding_service import get_embedding_store
-from src.services.recognition_service import get_recognition_service, recognize_from_image_bytes
-from src.services.training_service import train_model
-from src.services.attendance_service import mark_attendance
 from src.services.facenet_mtcnn_service import extract_largest_aligned_face_rgb
-from config import DATASET_DIR
+from src.services.recognition_service import recognize_from_image_bytes
+from src.services.training_service import train_model
 import cv2
 import numpy as np
 
@@ -129,6 +128,8 @@ async def recognize_face(
 async def mark_attendance_api(
     request: Request,
     image_data: str = Form(""),
+    image_data_2: str = Form(""),
+    image_data_3: str = Form(""),
     image_file: UploadFile = File(None),
     subject: str = Form("General"),
     expected_roll: str = Form(""),
@@ -141,8 +142,19 @@ async def mark_attendance_api(
     if err:
         return JSONResponse({"ok": False, "message": err}, status_code=400)
 
+    extra_bytes: list[bytes] = []
+    for extra_data in (image_data_2, image_data_3):
+        if not extra_data:
+            continue
+        chunk, chunk_err = _decode_image(extra_data)
+        if chunk_err:
+            return JSONResponse({"ok": False, "message": chunk_err}, status_code=400)
+        extra_bytes.append(chunk)
+
     expected = expected_roll.strip() or None
-    result = recognize_from_image_bytes(img_bytes, expected_roll=expected)
+    result = recognize_from_image_bytes(
+        img_bytes, expected_roll=expected, extra_image_bytes=extra_bytes or None
+    )
     if not result.get("ok"):
         return JSONResponse(result, status_code=400)
 

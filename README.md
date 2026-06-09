@@ -195,6 +195,28 @@ Recognition uses **MTCNN + FaceNet** (deep learning embeddings), not classical L
 5. **Lighting / position**: Face the camera, avoid backlight, only one face in frame.
 6. **Still failing**: Recollect samples, rebuild embeddings. Tune `COSINE_SIMILARITY_THRESHOLD` in `config.py` (default `0.7`; higher = stricter).
 
+### Anti-proxy: liveness & anti-spoof
+
+In `config.py` set (then restart server and **Ctrl+F5** in the browser):
+
+```python
+ENFORCE_LIVENESS = True
+ENFORCE_ANTISPOOF = True
+```
+
+Or before starting the server:
+
+```bat
+set ENFORCE_LIVENESS=1
+set ENFORCE_ANTISPOOF=1
+run_web.bat
+```
+
+- **Liveness**: Mark attendance captures **3 live frames** (~1.2s). A static phone photo usually fails.
+- **Anti-spoof**: Texture/frequency check on the face crop; many screen/print attacks are blocked (not 100%).
+
+Tune if too strict: lower `ANTISPOOF_MIN_SCORE` (default `0.30`) or `LIVENESS_MIN_FRAME_DIFF` in `config.py`.
+
 ### Face API (FastAPI)
 
 | Endpoint | Method | Description |

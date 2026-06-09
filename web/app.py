@@ -30,7 +30,14 @@ from src.services.auth_service import (
 )
 from src.services.recognition_service import recognize_from_image_bytes
 from src.services.training_service import train_model
-from config import DATASET_DIR, EMBEDDINGS_DB_PATH, EMBEDDINGS_DIR, SAMPLES_REQUIRED
+from config import (
+    COLLEGE_NAME,
+    DATASET_DIR,
+    DEFAULT_BRANCH,
+    EMBEDDINGS_DB_PATH,
+    EMBEDDINGS_DIR,
+    SAMPLES_REQUIRED,
+)
 from src.api.face_routes import face_router
 from src.services.embedding_service import get_embedding_store
 from src.services.facenet_mtcnn_service import extract_largest_aligned_face_rgb
@@ -363,6 +370,22 @@ async def student_dashboard(request: Request):
         print(f"CRITICAL Dashboard Error: {e}")
         return Response(content=f"Dashboard Error: {str(e)}", status_code=500)
 
+
+@app.get("/student/profile")
+async def student_profile_page(request: Request):
+    user, redirect = require_role(request, ("student",))
+    if redirect:
+        return redirect
+    return templates.TemplateResponse(
+        "student_profile.html",
+        {
+            "request": request,
+            "user": user,
+            "college_name": COLLEGE_NAME,
+            "default_branch": DEFAULT_BRANCH,
+        },
+    )
+
 def _get_student_context_stats(user):
     stats = {
         "total_present": 0,
@@ -412,11 +435,12 @@ def api_register_student(
     roll_no: str = Form(...),
     name: str = Form(...),
     password: str = Form(...),
+    branch: str = Form(""),
 ):
     _, redirect = require_role(request, ("admin", "teacher"))
     if redirect:
         return JSONResponse({"ok": False, "message": "Unauthorized"}, status_code=401)
-    ok, message = register_student(roll_no, name, password)
+    ok, message = register_student(roll_no, name, password, branch=branch or None)
     return {"ok": ok, "message": message}
 
 
@@ -611,6 +635,8 @@ def _student_sample_stats(roll_no: str, student_name: str):
 async def api_mark_attendance(
     request: Request,
     image_data: str = Form(""),
+    image_data_2: str = Form(""),
+    image_data_3: str = Form(""),
     image_file: UploadFile = None,
 ):
     user, redirect = require_role(request, ("student", "admin", "teacher"))
@@ -629,12 +655,21 @@ async def api_mark_attendance(
     if not img_bytes:
         return {"ok": False, "message": "Image is required."}
 
+    extra_bytes: list[bytes] = []
+    for extra_data in (image_data_2, image_data_3):
+        if not extra_data:
+            continue
+        try:
+            extra_bytes.append(_decode_data_url(extra_data))
+        except Exception:
+            return {"ok": False, "message": "Invalid liveness frame payload."}
+
     if not ATTENDANCE_SESSION["active"]:
         return {"ok": False, "message": "Attendance is closed. Wait for teacher permission."}
     subject = ATTENDANCE_SESSION["subject"] or "General"
 
     expected_roll = user["username"] if user["role"] == "student" else None
-    result = recognize_from_image_bytes(img_bytes, expected_roll=expected_roll)
+    result = recognize_from_image_bytes(img_bytes, expected_roll=expected_roll, extra_image_bytes=extra_bytes)
     if not result.get("ok"):
         return result
 
@@ -719,6 +754,7 @@ def api_student_profile(request: Request):
         users = load_users()
         student = users.get(roll_no, {})
         student_name = student.get("name", user.get("name", roll_no))
+        branch = str(student.get("branch", "") or "").strip() or DEFAULT_BRANCH
         photo_exists = os.path.exists(_profile_photo_path(roll_no))
         
         sample_stats = _student_sample_stats(roll_no, student_name)
@@ -730,6 +766,8 @@ def api_student_profile(request: Request):
             "profile": {
                 "roll_no": roll_no,
                 "name": student_name,
+                "branch": branch,
+                "college_name": COLLEGE_NAME,
                 "photo_url": f"/media/{roll_no}.jpg?ts={int(datetime.now().timestamp())}" if photo_exists else "",
                 **sample_stats,
             },
@@ -741,6 +779,8 @@ def api_student_profile(request: Request):
             "profile": {
                 "roll_no": str(user.get("username", "")),
                 "name": str(user.get("name", "Student")),
+                "branch": DEFAULT_BRANCH,
+                "college_name": COLLEGE_NAME,
                 "photo_url": "",
                 "sample_count": 0,
                 "required_samples": 40,
