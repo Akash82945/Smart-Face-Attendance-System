@@ -1,6 +1,8 @@
-# Face Attendance System
+# VisionRoll Next Generation
 
-Face attendance web application for Khalsa College of Engineering and Technology.
+**Smart Attendance System Using Face Recognition**
+
+AI-powered face attendance web application for Khalsa College of Engineering and Technology (KCET). Built with FaceNet + MTCNN, FastAPI, and a premium admin/student portal.
 
 ## Overview
 

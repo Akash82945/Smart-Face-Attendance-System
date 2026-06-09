@@ -2,6 +2,10 @@ import os
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
+PROJECT_NAME = "VisionRoll Next Generation"
+PROJECT_TAGLINE = "Smart Attendance System Using Face Recognition"
+PROJECT_SHORT_NAME = "VisionRoll"
+
 COLLEGE_NAME = "Khalsa College of Engineering and Technology"
 DEFAULT_BRANCH = "Computer Science & Engineering"
 

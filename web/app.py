@@ -42,7 +42,7 @@ from src.api.face_routes import face_router
 from src.services.embedding_service import get_embedding_store
 from src.services.facenet_mtcnn_service import extract_largest_aligned_face_rgb
 
-app = FastAPI(title="Face Attendance Web")
+app = FastAPI(title="VisionRoll Next Generation")
 SESSION_SECRET = os.getenv("SESSION_SECRET", "face-attendance-secret-key-change-this")
 app.add_middleware(SessionMiddleware, secret_key=SESSION_SECRET)
 ATTENDANCE_SESSION = {"active": False, "subject": "", "opened_by": "", "opened_at": ""}

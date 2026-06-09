@@ -7,7 +7,7 @@ from src.services.training_service import train_model
 
 
 def main():
-    print("=== Smart Attendance System (CLI) ===")
+    print("=== VisionRoll Next Generation (CLI) ===")
     print("Login as: teacher / student")
     login_type = input("Enter role: ").strip().lower()
 

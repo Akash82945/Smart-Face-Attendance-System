@@ -227,7 +227,7 @@ def start_recognition(expected_roll=None, subject="General"):
 
         faces = service.encoder.embed_frame(frame)
         if not faces:
-            cv2.imshow("Smart Attendance", frame)
+            cv2.imshow("VisionRoll", frame)
             if cv2.waitKey(1) & 0xFF == ord("q"):
                 break
             continue
@@ -247,7 +247,7 @@ def start_recognition(expected_roll=None, subject="General"):
         x1, y1, x2, y2 = target.box
         cv2.putText(frame, label, (x1, max(0, y1 - 10)), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2)
         cv2.rectangle(frame, (x1, y1), (x2, y2), (255, 0, 0), 2)
-        cv2.imshow("Smart Attendance", frame)
+        cv2.imshow("VisionRoll", frame)
         if cv2.waitKey(1) & 0xFF == ord("q"):
             break
 

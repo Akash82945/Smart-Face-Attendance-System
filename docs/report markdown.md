@@ -1,6 +1,8 @@
 # PROJECT REPORT
 
-## AI-Based Face Attendance System
+## VisionRoll Next Generation
+
+### Smart Attendance System Using Face Recognition
 
 **Institution:** Khalsa College of Engineering and Technology (KCET)  
 **Project Type:** Final Year / Major Project  
@@ -14,7 +16,7 @@
 
 | Field | Detail |
 |--------|--------|
-| **Project Title** | AI-Based Face Attendance System |
+| **Project Title** | VisionRoll Next Generation — Smart Attendance System Using Face Recognition |
 | **College** | Khalsa College of Engineering and Technology |
 | **Department** | Computer Science & Engineering (CSE) |
 | **Guide Name** | _________________________________ |
@@ -633,4 +635,4 @@ Use Pandoc (if installed):
 **— End of Report —**
 
 *Prepared for: Khalsa College of Engineering and Technology*  
-*Project: KCET AI Face Attendance System · Byte Force Team · 2026*
+*Project: VisionRoll Next Generation · Byte Force Team · 2026*
